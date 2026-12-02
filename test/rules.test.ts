@@ -38,6 +38,11 @@ test('the testing section ends at the next heading of the same level', () => {
   assert.equal(testingSection('no headings', 'Instructions'), null);
 });
 
+test('HTML headings from PR templates count, with Windows line endings', () => {
+  const body = '<h2>Testing</h2>\r\nstep\r\n<h2>Other</h2>\r\nlocalhost';
+  assert.equal(testingSection(body, 'Testing'), 'step');
+});
+
 test('a clean PR in review only waits', () => {
   assert.deepEqual(rules(makeSnapshot({ prs: [makePr({ body: goodBody, reviewRequests: ['rev'] })] })), ['#1 in-review']);
 });

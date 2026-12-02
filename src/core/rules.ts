@@ -53,20 +53,27 @@ export function lastUnansweredFeedback(pr: PullRequest, login: string, config: C
   return lastOther && lastOther.at > lastMine ? lastOther : null;
 }
 
+// PR templates write headings in Markdown or HTML, so both count.
+
+function headingLevel(line: string): number | null {
+  const match = line.match(/^\s*(?:(#{1,6})\s|<h([1-6])[\s>])/i);
+  return match ? (match[1]?.length ?? Number(match[2])) : null;
+}
+
 // Returns the testing section's text, from its heading to the next heading of the same or higher
 // level. Returns null when the heading is missing.
 
 export function testingSection(body: string, heading: string): string | null {
-  const lines = body.split('\n');
-  const start = lines.findIndex((line) => /^#{1,6}\s/.test(line) && line.toLowerCase().includes(heading.toLowerCase()));
+  const lines = body.split(/\r?\n/);
+  const start = lines.findIndex((line) => headingLevel(line) !== null && line.toLowerCase().includes(heading.toLowerCase()));
   if (start === -1) {
     return null;
   }
-  const level = lines[start]!.match(/^#+/)![0].length;
+  const level = headingLevel(lines[start]!)!;
   const rest = lines.slice(start + 1);
   const end = rest.findIndex((line) => {
-    const match = line.match(/^(#+)\s/);
-    return match !== null && match[1]!.length <= level;
+    const lineLevel = headingLevel(line);
+    return lineLevel !== null && lineLevel <= level;
   });
   return (end === -1 ? rest : rest.slice(0, end)).join('\n');
 }
