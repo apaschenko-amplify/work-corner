@@ -1,0 +1,205 @@
+const board = document.getElementById('board');
+const updated = document.getElementById('updated');
+const refreshButton = document.getElementById('refresh');
+
+const POLL_MS = 60_000;
+const BUSY_POLL_MS = 3_000;
+
+let latest = null;
+let pollTimer;
+
+// Builds DOM nodes. Text always goes through text nodes, so fetched titles can't inject HTML.
+
+function h(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs)) {
+    if (value === undefined || value === null || value === false) {
+      continue;
+    }
+    if (key === 'class') {
+      node.className = value;
+    } else if (key.startsWith('on')) {
+      node.addEventListener(key.slice(2), value);
+    } else {
+      node.setAttribute(key, value === true ? '' : value);
+    }
+  }
+  for (const child of children.flat()) {
+    if (child !== undefined && child !== null && child !== false) {
+      node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+    }
+  }
+  return node;
+}
+
+function link(href, text, attrs = {}) {
+  return href ? h('a', { href, target: '_blank', rel: 'noopener', ...attrs }, text) : h('span', attrs, text);
+}
+
+function ago(iso) {
+  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
+  if (minutes < 1) {
+    return 'just now';
+  }
+  if (minutes < 60) {
+    return `${minutes} min ago`;
+  }
+  const hours = Math.round(minutes / 60);
+  return hours < 24 ? `${hours} h ago` : `${Math.round(hours / 24)} d ago`;
+}
+
+// Several flags on one PR or ticket read better as one row.
+
+function groupFlags(flags) {
+  const rows = new Map();
+  for (const flag of flags) {
+    const row = rows.get(flag.url) ?? { label: flag.label, url: flag.url, texts: [] };
+    row.texts.push(flag.text);
+    rows.set(flag.url, row);
+  }
+  return [...rows.values()];
+}
+
+function flagSection(title, flags, emptyText, className) {
+  const rows = groupFlags(flags);
+  return h('section', { class: `panel ${className}` },
+    h('h2', {}, title, h('span', { class: 'count' }, rows.length)),
+    rows.length === 0
+      ? h('p', { class: 'muted' }, emptyText)
+      : h('ul', { class: 'flags' }, rows.map((row) =>
+        h('li', {},
+          link(row.url, row.label, { class: 'ref' }),
+          h('span', { class: 'texts' }, row.texts.join(' · '))))));
+}
+
+function reviewState(pr) {
+  if (pr.isDraft) {
+    return h('span', { class: 'pill draft' }, 'Draft');
+  }
+  switch (pr.reviewDecision) {
+    case 'APPROVED':
+      return h('span', { class: 'pill good' }, 'Approved');
+    case 'CHANGES_REQUESTED':
+      return h('span', { class: 'pill bad' }, 'Changes requested');
+    default:
+      return h('span', { class: 'pill' }, 'In review');
+  }
+}
+
+function ciState(pr) {
+  if (pr.failedChecks.length > 0) {
+    const names = [...new Set(pr.failedChecks.map((check) => check.name))];
+    return link(pr.failedChecks[0].url, `✗ ${names.length} failing`, { class: 'ci bad', title: names.join(', ') });
+  }
+  if (pr.pendingChecks > 0) {
+    return h('span', { class: 'ci muted' }, `… ${pr.pendingChecks} running`);
+  }
+  return h('span', { class: 'ci good' }, '✓');
+}
+
+function markers(urls, flagsByUrl) {
+  const flags = urls.flatMap((url) => flagsByUrl.get(url) ?? []);
+  const needs = flags.filter((flag) => flag.tier === 'needs-you');
+  const hygiene = flags.filter((flag) => flag.tier === 'hygiene');
+  return [
+    needs.length > 0 && h('span', { class: 'marker needs', title: needs.map((flag) => flag.text).join('\n') }, '●'),
+    hygiene.length > 0 && h('span', { class: 'marker hygiene', title: hygiene.map((flag) => flag.text).join('\n') }, '◆'),
+  ];
+}
+
+function prChip(pr, flagsByUrl) {
+  return h('div', { class: 'pr' },
+    link(pr.url, `#${pr.number}`, { class: 'ref', title: pr.title }),
+    reviewState(pr),
+    ciState(pr),
+    pr.sandboxUrl && link(pr.sandboxUrl, 'Sandbox ↗', { class: 'sandbox' }),
+    markers([pr.url], flagsByUrl));
+}
+
+function itemRow(item, flagsByUrl) {
+  const { ticket, prs } = item;
+  const title = ticket
+    ? h('div', { class: 'ticket' },
+      link(ticket.url, ticket.key, { class: 'ref' }),
+      h('span', { class: 'summary' }, ticket.summary),
+      h('span', { class: `pill status ${ticket.statusCategory}` }, ticket.status),
+      !ticket.assignedToMe && ticket.assignee && h('span', { class: 'muted' }, `with ${ticket.assignee}`),
+      markers([ticket.url], flagsByUrl))
+    : h('div', { class: 'ticket' }, h('span', { class: 'summary' }, prs[0]?.title ?? ''));
+  return h('li', { class: 'item' }, title, prs.length > 0 && h('div', { class: 'prs' }, prs.map((pr) => prChip(pr, flagsByUrl))));
+}
+
+function groupCard(group, flagsByUrl) {
+  const heading = group.epic
+    ? h('h3', {}, link(group.epic.url, group.epic.key, { class: 'ref' }), ' ', group.epic.summary)
+    : h('h3', {}, 'No epic');
+  return h('section', { class: 'panel group' }, heading, h('ul', { class: 'items' }, group.items.map((item) => itemRow(item, flagsByUrl))));
+}
+
+function render(data) {
+  latest = data;
+  const flagsByUrl = new Map();
+  for (const flag of data.flags) {
+    flagsByUrl.set(flag.url, [...(flagsByUrl.get(flag.url) ?? []), flag]);
+  }
+  const tier = (name) => data.flags.filter((flag) => flag.tier === name);
+
+  // replaceChildren neither flattens arrays nor skips false, so the list is cleaned first.
+
+  board.replaceChildren(...[
+    data.errors.length > 0 && h('section', { class: 'errors' },
+      data.errors.map((error) => h('p', {}, h('strong', {}, `${error.source}: `), error.message))),
+    h('div', { class: 'columns' },
+      flagSection('Needs you', tier('needs-you'), 'Nothing needs you right now.', 'needs'),
+      flagSection('Waiting on others', tier('waiting'), 'Nothing is waiting on anyone.', 'waiting')),
+    h('h2', { class: 'section-title' }, 'Your work'),
+    data.groups.length === 0
+      ? h('p', { class: 'muted' }, data.fetchedAt ? 'No open work found.' : 'Fetching for the first time…')
+      : data.groups.map((group) => groupCard(group, flagsByUrl)),
+    flagSection('PR hygiene', tier('hygiene'), 'Every PR body looks ready for QA.', 'hygiene'),
+  ].flat().filter(Boolean));
+  renderStatus();
+}
+
+function renderStatus() {
+  if (!latest) {
+    return;
+  }
+  updated.textContent = latest.refreshing
+    ? 'Refreshing…'
+    : latest.fetchedAt ? `Updated ${ago(latest.fetchedAt)}` : 'Not fetched yet';
+  refreshButton.disabled = latest.refreshing;
+}
+
+async function load() {
+  clearTimeout(pollTimer);
+  try {
+    const response = await fetch('/api/board');
+    if (!response.ok) {
+      throw new Error((await response.json()).error ?? response.statusText);
+    }
+    render(await response.json());
+  } catch (error) {
+    updated.textContent = `Can't reach the server: ${error.message}`;
+  }
+  pollTimer = setTimeout(load, latest?.refreshing ? BUSY_POLL_MS : POLL_MS);
+}
+
+refreshButton.addEventListener('click', async () => {
+  refreshButton.disabled = true;
+  updated.textContent = 'Refreshing…';
+  try {
+    const response = await fetch('/api/refresh', { method: 'POST' });
+    if (!response.ok) {
+      throw new Error((await response.json()).error ?? response.statusText);
+    }
+    render(await response.json());
+  } catch (error) {
+    updated.textContent = `Refresh failed: ${error.message}`;
+  } finally {
+    refreshButton.disabled = false;
+  }
+});
+
+setInterval(renderStatus, 30_000);
+load();

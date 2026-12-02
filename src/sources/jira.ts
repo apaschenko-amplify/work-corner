@@ -66,14 +66,18 @@ export function isJiraConfigured(config: Config): boolean {
 }
 
 // Drops PR-named keys that Jira says don't exist and retries, so one typo in a PR title can't blank
-// the whole ticket list.
+// the whole ticket list. A builder that returns null has nothing left to ask for.
 
-export async function searchTickets(config: Config, buildJql: (dropped: Set<string>) => string): Promise<Ticket[]> {
+export async function searchTickets(config: Config, buildJql: (dropped: Set<string>) => string | null): Promise<Ticket[]> {
   const token = await readToken(config);
   const dropped = new Set<string>();
   for (let attempt = 0; attempt < 3; attempt++) {
+    const jql = buildJql(dropped);
+    if (jql === null) {
+      return [];
+    }
     try {
-      const issues = await searchOnce(config, token, buildJql(dropped));
+      const issues = await searchOnce(config, token, jql);
       return issues.map((issue) => normalizeTicket(config.jira.site, issue));
     } catch (error) {
       const missing = error instanceof JiraError && error.status === 400 ? missingKeysFromError(error.messages) : [];

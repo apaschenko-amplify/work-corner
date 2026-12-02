@@ -1,0 +1,111 @@
+import { readFile } from 'node:fs/promises';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+
+import { buildBoard } from '../core/board.ts';
+import type { Snapshot } from '../core/model.ts';
+import { loadSnapshot, saveSnapshot } from './cache.ts';
+import { collect } from './collect.ts';
+import { loadConfig } from './config-store.ts';
+
+const WEB_DIR = new URL('../web/', import.meta.url);
+
+const STATIC_FILES: Record<string, { file: string; type: string }> = {
+  '/': { file: 'index.html', type: 'text/html; charset=utf-8' },
+  '/app.js': { file: 'app.js', type: 'text/javascript; charset=utf-8' },
+  '/style.css': { file: 'style.css', type: 'text/css; charset=utf-8' },
+};
+
+let snapshot: Snapshot | null = await loadSnapshot();
+let refreshing: Promise<void> | null = null;
+let timer: NodeJS.Timeout | undefined;
+
+// Concurrent refreshes share one fetch.
+
+function refresh(): Promise<void> {
+  refreshing ??= (async () => {
+    try {
+      const { config } = await loadConfig();
+      snapshot = await collect(config);
+      await saveSnapshot(snapshot);
+    } finally {
+      refreshing = null;
+      await scheduleRefresh();
+    }
+  })();
+  return refreshing;
+}
+
+async function scheduleRefresh(): Promise<void> {
+  clearTimeout(timer);
+  const { config } = await loadConfig();
+  timer = setTimeout(() => void refresh().catch(logError), config.refreshMinutes * 60_000);
+}
+
+function logError(error: unknown): void {
+  console.error(new Date().toISOString(), error);
+}
+
+async function currentBoard() {
+  const { config, errors } = await loadConfig();
+  return { ...buildBoard(snapshot, config, errors, new Date()), refreshing: refreshing !== null };
+}
+
+function sendJson(res: ServerResponse, status: number, body: unknown): void {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(body));
+}
+
+// Any web page can send requests to localhost, so writes must come from this app's own pages.
+
+function isSameOrigin(req: IncomingMessage): boolean {
+  const origin = req.headers.origin;
+  return origin !== undefined && origin === `http://${req.headers.host}`;
+}
+
+type Handler = (req: IncomingMessage, res: ServerResponse) => Promise<void>;
+
+const routes: Record<string, Handler> = {
+  'GET /api/board': async (_req, res) => {
+    sendJson(res, 200, await currentBoard());
+  },
+  'POST /api/refresh': async (_req, res) => {
+    await refresh();
+    sendJson(res, 200, await currentBoard());
+  },
+};
+
+const server = createServer((req, res) => {
+  const path = new URL(req.url ?? '/', 'http://localhost').pathname;
+  const handler = routes[`${req.method} ${path}`];
+  if (handler) {
+    if (req.method !== 'GET' && !isSameOrigin(req)) {
+      sendJson(res, 403, { error: 'Cross-origin requests are not allowed.' });
+      return;
+    }
+    handler(req, res).catch((error: unknown) => {
+      logError(error);
+      sendJson(res, 500, { error: error instanceof Error ? error.message : String(error) });
+    });
+    return;
+  }
+  const asset = req.method === 'GET' ? STATIC_FILES[path] : undefined;
+  if (!asset) {
+    res.writeHead(404).end('Not found');
+    return;
+  }
+  readFile(new URL(asset.file, WEB_DIR))
+    .then((content) => {
+      res.writeHead(200, { 'Content-Type': asset.type, 'Cache-Control': 'no-store' });
+      res.end(content);
+    })
+    .catch((error: unknown) => {
+      logError(error);
+      res.writeHead(500).end('Could not read the page.');
+    });
+});
+
+const { config } = await loadConfig();
+server.listen(config.port, '127.0.0.1', () => {
+  console.log(`Work Corner is running at http://localhost:${config.port}`);
+});
+void refresh().catch(logError);
