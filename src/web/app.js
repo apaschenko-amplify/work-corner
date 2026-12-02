@@ -60,12 +60,15 @@ function groupFlags(flags) {
   return [...rows.values()];
 }
 
-function flagSection(title, flags, emptyText, className) {
+function flagSection(title, flags, emptyText, className, emptyArt = false) {
   const rows = groupFlags(flags);
+  const empty = emptyArt
+    ? h('div', { class: 'empty-art' }, h('img', { src: '/corner-clear.svg', alt: '', width: 120, height: 130 }), h('p', { class: 'muted' }, emptyText))
+    : h('p', { class: 'muted' }, emptyText);
   return h('section', { class: `panel ${className}` },
     h('h2', {}, title, h('span', { class: 'count' }, rows.length)),
     rows.length === 0
-      ? h('p', { class: 'muted' }, emptyText)
+      ? empty
       : h('ul', { class: 'flags' }, rows.map((row) =>
         h('li', {},
           link(row.url, row.label, { class: 'ref' }),
@@ -251,11 +254,13 @@ function render(data) {
       data.errors.map((error) => h('p', {}, h('strong', {}, `${error.source}: `), error.message))),
     nextSection(),
     h('div', { class: 'columns' },
-      flagSection('Needs you', tier('needs-you'), 'Nothing needs you right now.', 'needs'),
+      flagSection('Needs you', tier('needs-you'), 'Your corner is clear. Nothing needs you right now.', 'needs', Boolean(data.fetchedAt)),
       flagSection('Waiting on others', tier('waiting'), 'Nothing is waiting on anyone.', 'waiting')),
     h('h2', { class: 'section-title' }, 'Your work'),
     data.groups.length === 0
-      ? h('p', { class: 'muted' }, data.fetchedAt ? 'No open work found.' : 'Fetching for the first time…')
+      ? h('div', { class: 'empty-art' },
+        h('img', { src: data.fetchedAt ? '/corner-clear.svg' : '/logo.svg', alt: '', width: 120, height: 130 }),
+        h('p', { class: 'muted' }, data.fetchedAt ? 'No open work found.' : 'Setting up your corner. The first fetch takes a few seconds…'))
       : data.groups.map((group) => groupCard(group, flagsByUrl)),
     flagSection('PR hygiene', tier('hygiene'), 'Every PR body looks ready for QA.', 'hygiene'),
     teamSection(data.team),

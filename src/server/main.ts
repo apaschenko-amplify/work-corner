@@ -18,6 +18,8 @@ const STATIC_FILES: Record<string, { file: string; type: string }> = {
   '/style.css': { file: 'style.css', type: 'text/css; charset=utf-8' },
   '/settings': { file: 'settings.html', type: 'text/html; charset=utf-8' },
   '/settings.js': { file: 'settings.js', type: 'text/javascript; charset=utf-8' },
+  '/logo.svg': { file: 'logo.svg', type: 'image/svg+xml' },
+  '/corner-clear.svg': { file: 'corner-clear.svg', type: 'image/svg+xml' },
 };
 
 let snapshot: Snapshot | null = await loadSnapshot();
