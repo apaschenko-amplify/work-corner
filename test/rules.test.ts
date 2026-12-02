@@ -32,6 +32,11 @@ test('a reply from me answers earlier feedback, and approvals and bots never cou
   assert.equal(lastUnansweredFeedback(pr, 'me', config)?.author, 'deploy-bot');
 });
 
+test('a dismissed review is not feedback', () => {
+  const pr = makePr({ activity: [{ author: 'rev', at: '2026-12-01T01:00:00Z', kind: 'review', state: 'DISMISSED', body: '' }] });
+  assert.equal(lastUnansweredFeedback(pr, 'me', config), null);
+});
+
 test('the testing section ends at the next heading of the same level', () => {
   const body = '## Testing\n\nstep\n### Detail\nmore\n## Other\nlocalhost';
   assert.equal(testingSection(body, 'Testing'), '\nstep\n### Detail\nmore');

@@ -37,8 +37,10 @@ function isIgnoredAuthor(login: string, config: Config): boolean {
   return login.endsWith('[bot]') || config.github.ignoreAuthors.includes(login);
 }
 
-// Feedback is unanswered when someone else spoke after my last comment or review. Approvals
-// don't ask for anything, so they don't count.
+// Feedback is unanswered when someone else spoke after my last comment or review. Approvals ask
+// for nothing, and dismissed reviews were withdrawn, so neither counts.
+
+const SILENT_REVIEW_STATES = new Set(['APPROVED', 'DISMISSED']);
 
 export function lastUnansweredFeedback(pr: PullRequest, login: string, config: Config): PullRequest['activity'][number] | null {
   let lastMine = '';
@@ -46,7 +48,7 @@ export function lastUnansweredFeedback(pr: PullRequest, login: string, config: C
   for (const item of pr.activity) {
     if (item.author === login) {
       lastMine = item.at;
-    } else if (!isIgnoredAuthor(item.author, config) && item.state !== 'APPROVED') {
+    } else if (!isIgnoredAuthor(item.author, config) && !SILENT_REVIEW_STATES.has(item.state ?? '')) {
       lastOther = item;
     }
   }
