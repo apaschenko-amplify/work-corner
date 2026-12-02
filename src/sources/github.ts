@@ -24,9 +24,15 @@ export async function fetchMyPullRequests(repo: string): Promise<PullRequest[]> 
   return (JSON.parse(stdout) as RawPullRequest[]).map((raw) => normalizePullRequest(repo, raw));
 }
 
-export async function fetchReviewRequests(): Promise<ReviewRequest[]> {
+// Scoped to the configured repos, so stale requests from old projects stay out.
+
+export async function fetchReviewRequests(repos: string[]): Promise<ReviewRequest[]> {
+  if (repos.length === 0) {
+    return [];
+  }
   const stdout = await run('gh', [
     'search', 'prs', '--review-requested', '@me', '--state', 'open', '--limit', '50',
+    ...repos.flatMap((repo) => ['--repo', repo]),
     '--json', 'number,title,url,author,isDraft,createdAt,updatedAt,repository',
   ]);
   return (JSON.parse(stdout) as RawSearchResult[]).map(normalizeReviewRequest);
