@@ -5,6 +5,7 @@ export interface Ticket {
   status: string;
   statusCategory: 'new' | 'indeterminate' | 'done';
   assignee: string | null;
+  assigneeAvatar: string | null;
   priority: string;
   issueType: string;
   updatedAt: string;
@@ -17,7 +18,7 @@ interface RawIssue {
   fields: {
     summary?: string;
     status?: { name: string; statusCategory?: { key: string } };
-    assignee?: { displayName: string } | null;
+    assignee?: { displayName: string; avatarUrls?: Record<string, string> } | null;
     priority?: { name: string } | null;
     issuetype?: { name: string } | null;
     updated?: string;
@@ -82,6 +83,7 @@ export function normalizeTicket(site: string, raw: RawIssue): Ticket {
     status: raw.fields.status?.name ?? 'Unknown',
     statusCategory: category === 'new' || category === 'done' ? category : 'indeterminate',
     assignee: raw.fields.assignee?.displayName ?? null,
+    assigneeAvatar: raw.fields.assignee?.avatarUrls?.['48x48'] ?? null,
     priority: raw.fields.priority?.name ?? '',
     issueType: raw.fields.issuetype?.name ?? '',
     updatedAt: raw.fields.updated ?? '',

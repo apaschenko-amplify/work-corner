@@ -1,7 +1,7 @@
 import type { Config } from './config.ts';
 import type { PullRequest, ReviewRequest } from './github.ts';
 import type { Ticket } from './jira.ts';
-import { findSandboxUrl, prKeys, type ShortTitle, shortTitle, type Snapshot } from './model.ts';
+import { findSandboxUrl, githubPerson, type Person, prKeys, type ShortTitle, shortTitle, type Snapshot } from './model.ts';
 import { formatAge, workdaysBetween } from './time.ts';
 
 export type Tier = 'needs-you' | 'waiting' | 'hygiene';
@@ -30,6 +30,7 @@ export interface Flag {
   short: ShortTitle;
   text: string;
   heat?: Heat;
+  people?: Person[];
 }
 
 // How overdue stale work is: 1 past the threshold, 2 past twice it, 3 past four times it.
@@ -103,13 +104,14 @@ function reviewRequestFlags(requests: ReviewRequest[], now: Date): Flag[] {
     title: request.title,
     short: shortTitle(request.title),
     text: `${request.author} asked for your review ${formatAge(request.createdAt, now)} ago`,
+    people: [githubPerson(request.author)],
   }));
 }
 
 function prFlags(pr: PullRequest, tickets: Map<string, Ticket>, snapshot: Snapshot, config: Config, now: Date): Flag[] {
   const flags: Flag[] = [];
-  const flag = (rule: RuleId, tier: Tier, text: string, heat?: Heat): void => {
-    flags.push({ rule, tier, label: prLabel(pr), url: pr.url, title: pr.title, short: shortTitle(pr.title), text, heat });
+  const flag = (rule: RuleId, tier: Tier, text: string, extra: Pick<Flag, 'heat' | 'people'> = {}): void => {
+    flags.push({ rule, tier, label: prLabel(pr), url: pr.url, title: pr.title, short: shortTitle(pr.title), text, ...extra });
   };
 
   if (pr.reviewDecision === 'CHANGES_REQUESTED') {
@@ -117,7 +119,7 @@ function prFlags(pr: PullRequest, tickets: Map<string, Ticket>, snapshot: Snapsh
   }
   const feedback = lastUnansweredFeedback(pr, snapshot.login, config);
   if (feedback && pr.reviewDecision !== 'CHANGES_REQUESTED') {
-    flag('new-feedback', 'needs-you', `${feedback.author} left ${feedback.kind === 'review' ? 'a review' : 'a comment'} ${formatAge(feedback.at, now)} ago`);
+    flag('new-feedback', 'needs-you', `${feedback.author} left ${feedback.kind === 'review' ? 'a review' : 'a comment'} ${formatAge(feedback.at, now)} ago`, { people: [githubPerson(feedback.author)] });
   }
   const failed = pr.checks.filter((check) => check.state === 'failure');
   if (failed.length > 0) {
@@ -138,12 +140,12 @@ function prFlags(pr: PullRequest, tickets: Map<string, Ticket>, snapshot: Snapsh
 
   const staleDays = workdaysBetween(new Date(pr.updatedAt), now);
   if (config.checks.stale && staleDays >= config.staleWorkdays) {
-    flag('stale', 'needs-you', `No updates for ${staleDays} working days`, staleHeat(staleDays, config.staleWorkdays));
+    flag('stale', 'needs-you', `No updates for ${staleDays} working days`, { heat: staleHeat(staleDays, config.staleWorkdays) });
   }
 
   if (!pr.isDraft && pr.reviewDecision === 'REVIEW_REQUIRED' && flags.length === 0) {
     const who = pr.reviewRequests.length > 0 ? ` with ${pr.reviewRequests.join(', ')}` : '';
-    flag('in-review', 'waiting', `In review${who}, open ${formatAge(pr.createdAt, now)}`);
+    flag('in-review', 'waiting', `In review${who}, open ${formatAge(pr.createdAt, now)}`, { people: pr.reviewRequests.map(githubPerson) });
   }
 
   // Drafts are skipped unless they deploy a sandbox, because then QA reads them too.
@@ -177,12 +179,14 @@ function prFlags(pr: PullRequest, tickets: Map<string, Ticket>, snapshot: Snapsh
 
 function ticketFlags(ticket: Ticket, hasPr: boolean, config: Config, now: Date): Flag[] {
   const flags: Flag[] = [];
-  const flag = (rule: RuleId, tier: Tier, text: string, heat?: Heat): void => {
-    flags.push({ rule, tier, label: ticket.key, url: ticket.url, title: ticket.summary, short: { tags: [], text: ticket.summary }, text, heat });
+  const flag = (rule: RuleId, tier: Tier, text: string, extra: Pick<Flag, 'heat' | 'people'> = {}): void => {
+    flags.push({ rule, tier, label: ticket.key, url: ticket.url, title: ticket.summary, short: { tags: [], text: ticket.summary }, text, ...extra });
   };
   if (config.statuses.inQa.includes(ticket.status)) {
-    const who = ticket.assignee && !ticket.assignedToMe ? ` with ${ticket.assignee}` : '';
-    flag('in-qa', 'waiting', `${ticket.status}${who}, updated ${formatAge(ticket.updatedAt, now)} ago`);
+    const other = ticket.assignee && !ticket.assignedToMe ? ticket.assignee : null;
+    flag('in-qa', 'waiting', `${ticket.status}${other ? ` with ${other}` : ''}, updated ${formatAge(ticket.updatedAt, now)} ago`, {
+      people: other ? [{ name: other, avatarUrl: ticket.assigneeAvatar }] : [],
+    });
     return flags;
   }
 
@@ -190,7 +194,7 @@ function ticketFlags(ticket: Ticket, hasPr: boolean, config: Config, now: Date):
 
   const staleDays = workdaysBetween(new Date(ticket.updatedAt), now);
   if (config.checks.stale && ticket.assignedToMe && !hasPr && staleDays >= config.staleWorkdays) {
-    flag('stale', 'needs-you', `${ticket.status}, no updates for ${staleDays} working days`, staleHeat(staleDays, config.staleWorkdays));
+    flag('stale', 'needs-you', `${ticket.status}, no updates for ${staleDays} working days`, { heat: staleHeat(staleDays, config.staleWorkdays) });
   }
   return flags;
 }

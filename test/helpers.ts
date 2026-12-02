@@ -36,6 +36,7 @@ export function makeTicket(overrides: Partial<Ticket> = {}): Ticket {
     status: 'In Progress',
     statusCategory: 'indeterminate',
     assignee: 'Me',
+    assigneeAvatar: null,
     priority: 'Medium',
     issueType: 'Story',
     updatedAt: '2026-12-01T12:00:00Z',

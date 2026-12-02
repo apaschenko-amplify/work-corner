@@ -90,6 +90,7 @@ test('a ticket in QA waits on its assignee', () => {
   }), config, now);
   assert.equal(flags[0]!.rule, 'in-qa');
   assert.match(flags[0]!.text, /^QA with Quinn/);
+  assert.deepEqual(flags[0]!.people?.map((person) => person.name), ['Quinn']);
 });
 
 test('hygiene skips plain drafts but checks drafts that deploy a sandbox', () => {

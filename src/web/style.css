@@ -509,3 +509,40 @@ code {
   color: var(--bad);
   font-weight: 600;
 }
+
+.avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--panel);
+  border-radius: 50%;
+  background: var(--pill);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  object-fit: cover;
+  vertical-align: middle;
+}
+
+.avatars {
+  display: inline-flex;
+  flex: none;
+  align-self: center;
+}
+
+.avatars .avatar + .avatar {
+  margin-left: -6px;
+}
+
+.flags .head .avatars {
+  margin-left: auto;
+}
+
+.person {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}

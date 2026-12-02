@@ -48,6 +48,27 @@ function ago(iso) {
   return hours < 24 ? `${hours} h ago` : `${Math.round(hours / 24)} d ago`;
 }
 
+// A round picture with the name on hover. Without a picture, or when it fails to load, the
+// person's initial stands in.
+
+function initial(name) {
+  return h('span', { class: 'avatar initial', title: name }, (name.match(/[A-Za-z0-9]/)?.[0] ?? '?').toUpperCase());
+}
+
+function avatar(person) {
+  if (!person.avatarUrl?.startsWith('https://')) {
+    return initial(person.name);
+  }
+  const img = h('img', { class: 'avatar', src: person.avatarUrl, alt: '', title: person.name, loading: 'lazy', referrerpolicy: 'no-referrer' });
+  img.addEventListener('error', () => img.replaceWith(initial(person.name)), { once: true });
+  return img;
+}
+
+function avatars(people) {
+  const unique = [...new Map(people.map((person) => [person.name, person])).values()];
+  return unique.length > 0 && h('span', { class: 'avatars' }, unique.map(avatar));
+}
+
 // A title cut to one line, with the full title on hover and tags like DNM as pills.
 
 function titleLine(short, full) {
@@ -62,7 +83,8 @@ function titleLine(short, full) {
 function groupFlags(flags) {
   const rows = new Map();
   for (const flag of flags) {
-    const row = rows.get(flag.url) ?? { label: flag.label, url: flag.url, title: flag.title, short: flag.short, flags: [] };
+    const row = rows.get(flag.url) ?? { label: flag.label, url: flag.url, title: flag.title, short: flag.short, flags: [], people: [] };
+    row.people.push(...(flag.people ?? []));
     row.flags.push(flag);
     rows.set(flag.url, row);
   }
@@ -86,7 +108,7 @@ function flagSection(title, flags, emptyText, className, emptyArt = false) {
       ? empty
       : h('ul', { class: 'flags' }, rows.map((row) =>
         h('li', {},
-          h('div', { class: 'head' }, link(row.url, row.label, { class: 'ref', title: row.title }), titleLine(row.short, row.title)),
+          h('div', { class: 'head' }, link(row.url, row.label, { class: 'ref', title: row.title }), titleLine(row.short, row.title), avatars(row.people)),
           h('div', { class: 'texts' }, row.flags.map((flag, index) => [index > 0 && ' · ', flagText(flag)]))))));
 }
 
@@ -130,6 +152,7 @@ function prChip(pr, flagsByUrl) {
     link(pr.url, `#${pr.number}`, { class: 'ref', title: pr.title }),
     titleLine(pr.short, pr.title),
     reviewState(pr),
+    avatars(pr.reviewers),
     ciState(pr),
     pr.sandboxUrl && link(pr.sandboxUrl, 'Sandbox ↗', { class: 'sandbox' }),
     markers([pr.url], flagsByUrl));
@@ -155,7 +178,7 @@ function itemRow(item, flagsByUrl) {
     ? h('div', { class: 'ticket' },
       link(ticket.url, ticket.key, { class: 'ref' }),
       h('span', { class: 'summary' }, ticket.summary),
-      !ticket.assignedToMe && ticket.assignee && h('span', { class: 'muted' }, `with ${ticket.assignee}`),
+      !ticket.assignedToMe && ticket.assignee && h('span', { class: 'person muted' }, avatar({ name: ticket.assignee, avatarUrl: ticket.assigneeAvatar }), `with ${ticket.assignee}`),
       markers([ticket.url], flagsByUrl),
       stageTrack(stage, ticket.status))
     : null;
@@ -301,7 +324,7 @@ function teamSection(team) {
           h('span', { class: 'summary' }, ticket.summary),
           h('span', { class: `pill status ${ticket.statusCategory}` }, ticket.status),
           ticket.assignee
-            ? h('span', { class: 'muted' }, ticket.assignee)
+            ? h('span', { class: 'person muted' }, avatar({ name: ticket.assignee, avatarUrl: ticket.assigneeAvatar }), ticket.assignee)
             : h('span', { class: 'pill unassigned' }, 'Unassigned'),
           h('span', { class: 'muted' }, `updated ${ago(ticket.updatedAt)}`))))))));
   details.addEventListener('toggle', () => localStorage.setItem(TEAM_OPEN_KEY, String(details.open)));

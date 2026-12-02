@@ -20,6 +20,18 @@ export interface Snapshot {
   errors: SourceError[];
 }
 
+export interface Person {
+  name: string;
+  avatarUrl: string | null;
+}
+
+// GitHub serves any user's picture at a stable URL. Teams have none there, so the page falls back
+// to an initial.
+
+export function githubPerson(login: string): Person {
+  return { name: login, avatarUrl: `https://github.com/${encodeURIComponent(login)}.png?size=48` };
+}
+
 export interface PrView {
   repo: string;
   number: number;
@@ -29,7 +41,7 @@ export interface PrView {
   isDraft: boolean;
   reviewDecision: PullRequest['reviewDecision'];
   updatedAt: string;
-  reviewers: string[];
+  reviewers: Person[];
   failedChecks: Check[];
   pendingChecks: number;
   sandboxUrl: string | null;
@@ -113,7 +125,7 @@ export function toPrView(pr: PullRequest, config: Config): PrView {
     isDraft: pr.isDraft,
     reviewDecision: pr.reviewDecision,
     updatedAt: pr.updatedAt,
-    reviewers: pr.reviewRequests,
+    reviewers: pr.reviewRequests.map(githubPerson),
     failedChecks: pr.checks.filter((check) => check.state === 'failure'),
     pendingChecks: pr.checks.filter((check) => check.state === 'pending').length,
     sandboxUrl: findSandboxUrl(pr, config.hygiene.sandboxLinkText),

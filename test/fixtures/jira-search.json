@@ -5,7 +5,7 @@
       "fields": {
         "summary": "Add the widget",
         "status": { "name": "In Progress", "statusCategory": { "key": "indeterminate" } },
-        "assignee": { "displayName": "Me" },
+        "assignee": { "displayName": "Me", "avatarUrls": { "48x48": "https://avatars.example/me-48.png" } },
         "priority": { "name": "High" },
         "issuetype": { "name": "Story" },
         "updated": "2026-11-25T10:00:00.000-0500",

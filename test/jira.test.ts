@@ -11,6 +11,7 @@ test('a ticket keeps its epic and links to the site', () => {
   assert.equal(ticket.url, 'https://acme.atlassian.net/browse/ABC-12');
   assert.deepEqual(ticket.epic, { key: 'ABC-1', summary: 'Widgets epic' });
   assert.equal(ticket.statusCategory, 'indeterminate');
+  assert.equal(ticket.assigneeAvatar, 'https://avatars.example/me-48.png');
 });
 
 test('a ticket without parent or assignee normalizes to nulls', () => {
