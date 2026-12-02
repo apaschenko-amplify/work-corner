@@ -3,8 +3,10 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 
 import { buildBoard } from '../core/board.ts';
 import { FIELDS, parseConfig } from '../core/config.ts';
+import { nextPrompt } from '../core/next.ts';
 import type { Snapshot } from '../core/model.ts';
-import { loadSnapshot, saveSnapshot } from './cache.ts';
+import { askClaude } from '../sources/claude.ts';
+import { loadNext, loadSnapshot, saveNext, saveSnapshot } from './cache.ts';
 import { collect } from './collect.ts';
 import { CONFIG_PATH, loadConfig, saveConfig } from './config-store.ts';
 
@@ -21,6 +23,7 @@ const STATIC_FILES: Record<string, { file: string; type: string }> = {
 let snapshot: Snapshot | null = await loadSnapshot();
 let refreshing: Promise<void> | null = null;
 let timer: NodeJS.Timeout | undefined;
+let thinking: Promise<void> | null = null;
 
 // Concurrent refreshes share one fetch.
 
@@ -82,6 +85,26 @@ const routes: Record<string, Handler> = {
   'POST /api/refresh': async (_req, res) => {
     await refresh();
     sendJson(res, 200, await currentBoard());
+  },
+  'GET /api/next': async (_req, res) => {
+    sendJson(res, 200, { next: await loadNext(), thinking: thinking !== null });
+  },
+
+  // Asking Claude takes a while, so a second click waits for the first answer instead of paying
+  // for another.
+
+  'POST /api/next': async (_req, res) => {
+    thinking ??= (async () => {
+      try {
+        const { config } = await loadConfig();
+        const text = await askClaude(config, nextPrompt(await currentBoard(), new Date(), config.claude.notes));
+        await saveNext({ at: new Date().toISOString(), text });
+      } finally {
+        thinking = null;
+      }
+    })();
+    await thinking;
+    sendJson(res, 200, { next: await loadNext(), thinking: false });
   },
   'GET /api/config': async (_req, res) => {
     const { config, errors } = await loadConfig();

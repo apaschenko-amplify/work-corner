@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { buildBoard } from '../src/core/board.ts';
+import { describeBoard, nextPrompt } from '../src/core/next.ts';
+import { makeConfig, makePr, makeSnapshot, makeTicket } from './helpers.ts';
+
+const now = new Date('2026-12-02T12:00:00Z');
+const board = buildBoard(makeSnapshot({
+  myTickets: [makeTicket()],
+  prs: [makePr({ isDraft: true, reviewDecision: '', checks: [{ name: 'Test', state: 'failure', url: '' }] })],
+}), makeConfig(), [], now);
+
+test('the board description names tickets with their PRs and flags', () => {
+  const text = describeBoard(board);
+  assert.match(text, /- ABC-1 "Do the thing" \[In Progress, Medium\]: #1 "feat: ABC-1 do the thing" \(draft, 1 failing checks\)/);
+  assert.match(text, /## Needs me\n- #1: Failing: Test/);
+});
+
+test('notes are added only when set', () => {
+  assert.doesNotMatch(nextPrompt(board, now, ''), /own notes/);
+  assert.match(nextPrompt(board, now, 'Never merge X.'), /own notes, which override the guidance above:\nNever merge X\./);
+});

@@ -350,3 +350,37 @@ legend {
 .pill.unassigned {
   color: var(--warn);
 }
+
+.panel.next {
+  border-top: 3px solid var(--good);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.small {
+  font-size: 12px;
+  font-weight: normal;
+}
+
+.md p {
+  margin: 6px 0;
+}
+
+.md-list {
+  margin: 6px 0;
+  padding-left: 22px;
+}
+
+.md-list li {
+  margin: 4px 0;
+}
+
+code {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--pill);
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
+}

@@ -39,6 +39,13 @@ function input(field, value) {
       }
       return number;
     }
+    case 'text': {
+      const area = document.createElement('textarea');
+      area.id = id;
+      area.rows = 4;
+      area.value = value;
+      return area;
+    }
     case 'list': {
       const area = document.createElement('textarea');
       area.id = id;

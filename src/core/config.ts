@@ -40,6 +40,7 @@ export interface Config {
   claude: {
     command: string;
     model: string;
+    notes: string;
   };
 }
 
@@ -85,10 +86,13 @@ export const DEFAULT_CONFIG: Config = {
   claude: {
     command: 'claude',
     model: 'sonnet',
+    notes: '',
   },
 };
 
-export type FieldType = 'number' | 'string' | 'boolean' | 'list';
+// 'text' is a string edited in a multi-line box.
+
+export type FieldType = 'number' | 'string' | 'text' | 'boolean' | 'list';
 
 export interface Field {
   path: string;
@@ -137,6 +141,7 @@ export const FIELDS: Field[] = [
 
   { path: 'claude.command', section: 'What next', label: 'Claude command', help: 'The claude CLI, by name or full path.', type: 'string' },
   { path: 'claude.model', section: 'What next', label: 'Model', help: 'Passed to claude --model.', type: 'string' },
+  { path: 'claude.notes', section: 'What next', label: 'Notes for Claude', help: 'Rules and context the board can\'t show, such as "Never merge PRs on epic X."', type: 'text' },
 ];
 
 export function getPath(obj: unknown, path: string): unknown {
@@ -171,6 +176,7 @@ function checkValue(field: Field, value: unknown): string | undefined {
       }
       return undefined;
     case 'string':
+    case 'text':
       return typeof value === 'string' ? undefined : `${field.label} must be text.`;
     case 'boolean':
       return typeof value === 'boolean' ? undefined : `${field.label} must be on or off.`;
@@ -206,7 +212,7 @@ export function parseConfig(raw: unknown): ParsedConfig {
     }
     const cleaned = field.type === 'list'
       ? (value as string[]).map((item) => item.trim()).filter(Boolean)
-      : field.type === 'string'
+      : field.type === 'string' || field.type === 'text'
         ? (value as string).trim()
         : value;
     setPath(config as unknown as Record<string, unknown>, field.path, cleaned);

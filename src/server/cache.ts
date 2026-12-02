@@ -23,3 +23,23 @@ export async function saveSnapshot(snapshot: Snapshot): Promise<void> {
   await writeFile(`${SNAPSHOT_PATH}.tmp`, JSON.stringify(snapshot));
   await rename(`${SNAPSHOT_PATH}.tmp`, SNAPSHOT_PATH);
 }
+
+export interface NextSuggestion {
+  at: string;
+  text: string;
+}
+
+const NEXT_PATH = join(CACHE_DIR, 'next.json');
+
+export async function loadNext(): Promise<NextSuggestion | null> {
+  try {
+    return JSON.parse(await readFile(NEXT_PATH, 'utf8')) as NextSuggestion;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveNext(next: NextSuggestion): Promise<void> {
+  await mkdir(CACHE_DIR, { recursive: true });
+  await writeFile(NEXT_PATH, JSON.stringify(next));
+}

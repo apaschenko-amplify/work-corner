@@ -36,6 +36,6 @@ test('every field points at a default value of its type', () => {
   for (const field of FIELDS) {
     const value = getPath(DEFAULT_CONFIG, field.path);
     const type = Array.isArray(value) ? 'list' : typeof value;
-    assert.equal(type, field.type, field.path);
+    assert.equal(type, field.type === 'text' ? 'string' : field.type, field.path);
   }
 });

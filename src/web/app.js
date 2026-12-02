@@ -136,6 +136,82 @@ function groupCard(group, flagsByUrl) {
   return h('section', { class: 'panel group' }, heading, h('ul', { class: 'items' }, group.items.map((item) => itemRow(item, flagsByUrl))));
 }
 
+// Renders the little Markdown Claude writes: numbered and bulleted lists, paragraphs, bold, code
+// and links. Everything else stays plain text.
+
+function inline(text) {
+  const nodes = [];
+  const pattern = /\*\*([^*]+)\*\*|`([^`]+)`|\[([^\]]+)\]\((https?:[^)\s]+)\)/g;
+  let last = 0;
+  for (const match of text.matchAll(pattern)) {
+    nodes.push(text.slice(last, match.index));
+    if (match[1]) {
+      nodes.push(h('strong', {}, match[1]));
+    } else if (match[2]) {
+      nodes.push(h('code', {}, match[2]));
+    } else {
+      nodes.push(link(match[4], match[3]));
+    }
+    last = match.index + match[0].length;
+  }
+  nodes.push(text.slice(last));
+  return nodes;
+}
+
+function markdown(text) {
+  const blocks = [];
+  let list = null;
+  for (const line of text.split('\n')) {
+    const item = line.match(/^\s*(\d+\.|[-*])\s+(.*)$/);
+    if (item) {
+      const tag = item[1].endsWith('.') ? 'ol' : 'ul';
+      if (!list || list.tagName.toLowerCase() !== tag) {
+        list = h(tag, { class: 'md-list' });
+        blocks.push(list);
+      }
+      list.append(h('li', {}, inline(item[2])));
+    } else if (line.trim()) {
+      list = null;
+      blocks.push(h('p', {}, inline(line.replace(/^#+\s*/, ''))));
+    }
+  }
+  return blocks;
+}
+
+let nextState = { next: null, thinking: false };
+
+function nextSection() {
+  const { next, thinking } = nextState;
+  const button = h('button', { type: 'button', disabled: thinking, onclick: askNext }, thinking ? 'Thinking…' : next ? 'Ask again' : 'Suggest what to do next');
+  return h('section', { class: 'panel next' },
+    h('h2', {}, 'What next', next && h('span', { class: 'muted small' }, `written ${ago(next.at)}`), h('span', { class: 'spacer' }), button),
+    next ? h('div', { class: 'md' }, markdown(next.text)) : h('p', { class: 'muted' }, 'Ask Claude to read this board and suggest where to start.'));
+}
+
+async function askNext() {
+  nextState = { ...nextState, thinking: true };
+  render(latest);
+  try {
+    const response = await fetch('/api/next', { method: 'POST' });
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error ?? response.statusText);
+    }
+    nextState = data;
+  } catch (error) {
+    nextState = { next: { at: new Date().toISOString(), text: `Claude could not answer: ${error.message}` }, thinking: false };
+  }
+  render(latest);
+}
+
+async function loadNext() {
+  const response = await fetch('/api/next');
+  nextState = await response.json();
+  if (latest) {
+    render(latest);
+  }
+}
+
 const TEAM_OPEN_KEY = 'work-corner.team-open';
 
 function teamSection(team) {
@@ -173,6 +249,7 @@ function render(data) {
   board.replaceChildren(...[
     data.errors.length > 0 && h('section', { class: 'errors' },
       data.errors.map((error) => h('p', {}, h('strong', {}, `${error.source}: `), error.message))),
+    nextSection(),
     h('div', { class: 'columns' },
       flagSection('Needs you', tier('needs-you'), 'Nothing needs you right now.', 'needs'),
       flagSection('Waiting on others', tier('waiting'), 'Nothing is waiting on anyone.', 'waiting')),
@@ -228,3 +305,4 @@ refreshButton.addEventListener('click', async () => {
 
 setInterval(renderStatus, 30_000);
 load();
+loadNext();
