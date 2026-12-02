@@ -201,10 +201,37 @@ ul {
 }
 
 .flags li {
-  display: flex;
-  gap: 10px;
-  padding: 5px 0;
+  padding: 6px 0;
   border-top: 1px solid var(--border);
+}
+
+.flags .head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.flags .texts {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pr .title {
+  max-width: 340px;
+}
+
+.pill.tag {
+  flex: none;
+  color: var(--muted);
+  font-size: 11px;
 }
 
 .flags li:first-child {
@@ -229,6 +256,7 @@ ul {
 .ticket,
 .pr {
   display: flex;
+  min-width: 0;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
@@ -239,6 +267,10 @@ ul {
   flex-wrap: wrap;
   gap: 6px 18px;
   margin: 4px 0 0 16px;
+}
+
+.prs.solo {
+  margin: 0;
 }
 
 .pill {

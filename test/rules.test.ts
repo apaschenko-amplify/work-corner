@@ -121,5 +121,6 @@ test('review requests need me', () => {
     reviewRequests: [{ repo: 'acme/app', number: 9, title: 'Fix', url: 'u', author: 'pat', isDraft: false, createdAt: '2026-11-30T12:00:00Z', updatedAt: '' }],
   }), config, now);
   assert.equal(flags[0]!.label, 'app#9');
-  assert.equal(flags[0]!.text, 'pat asked for your review 2 days ago: Fix');
+  assert.equal(flags[0]!.text, 'pat asked for your review 2 days ago');
+  assert.equal(flags[0]!.title, 'Fix');
 });

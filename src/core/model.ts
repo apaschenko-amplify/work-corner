@@ -24,6 +24,7 @@ export interface PrView {
   repo: string;
   number: number;
   title: string;
+  short: ShortTitle;
   url: string;
   isDraft: boolean;
   reviewDecision: PullRequest['reviewDecision'];
@@ -55,6 +56,27 @@ export interface TeamGroup {
   tickets: Ticket[];
 }
 
+export interface ShortTitle {
+  tags: string[];
+  text: string;
+}
+
+// Drops what the row already shows: bracketed tags become pills, and the commit type and ticket
+// key are noise next to the PR number. "[DNM] feat: ABC-12 add the widget" becomes "add the widget".
+
+export function shortTitle(title: string): ShortTitle {
+  const tags: string[] = [];
+  let text = title.trim();
+  for (let match = text.match(/^\[([^\]]+)\]\s*/); match; match = text.match(/^\[([^\]]+)\]\s*/)) {
+    tags.push(match[1]!);
+    text = text.slice(match[0].length);
+  }
+  text = text
+    .replace(/^[a-z]+(\([^)]*\))?!?:\s*/i, '')
+    .replace(/^[A-Z][A-Z0-9]+-\d+[\s:]+/, '');
+  return { tags, text: text || title };
+}
+
 export function prKeys(pr: Pick<PullRequest, 'title' | 'headRefName'>): string[] {
   return extractKeys(pr.title, pr.headRefName);
 }
@@ -81,6 +103,7 @@ export function toPrView(pr: PullRequest, config: Config): PrView {
     repo: pr.repo,
     number: pr.number,
     title: pr.title,
+    short: shortTitle(pr.title),
     url: pr.url,
     isDraft: pr.isDraft,
     reviewDecision: pr.reviewDecision,

@@ -24,7 +24,7 @@ function h(tag, attrs = {}, ...children) {
       node.setAttribute(key, value === true ? '' : value);
     }
   }
-  for (const child of children.flat()) {
+  for (const child of children.flat(Infinity)) {
     if (child !== undefined && child !== null && child !== false) {
       node.append(child instanceof Node ? child : document.createTextNode(String(child)));
     }
@@ -48,12 +48,21 @@ function ago(iso) {
   return hours < 24 ? `${hours} h ago` : `${Math.round(hours / 24)} d ago`;
 }
 
+// A title cut to one line, with the full title on hover and tags like DNM as pills.
+
+function titleLine(short, full) {
+  return [
+    short.tags.map((tag) => h('span', { class: 'pill tag' }, tag)),
+    h('span', { class: 'title', title: full }, short.text),
+  ];
+}
+
 // Several flags on one PR or ticket read better as one row.
 
 function groupFlags(flags) {
   const rows = new Map();
   for (const flag of flags) {
-    const row = rows.get(flag.url) ?? { label: flag.label, url: flag.url, texts: [] };
+    const row = rows.get(flag.url) ?? { label: flag.label, url: flag.url, title: flag.title, short: flag.short, texts: [] };
     row.texts.push(flag.text);
     rows.set(flag.url, row);
   }
@@ -71,8 +80,8 @@ function flagSection(title, flags, emptyText, className, emptyArt = false) {
       ? empty
       : h('ul', { class: 'flags' }, rows.map((row) =>
         h('li', {},
-          link(row.url, row.label, { class: 'ref' }),
-          h('span', { class: 'texts' }, row.texts.join(' · '))))));
+          h('div', { class: 'head' }, link(row.url, row.label, { class: 'ref', title: row.title }), titleLine(row.short, row.title)),
+          h('div', { class: 'texts' }, row.texts.join(' · '))))));
 }
 
 function reviewState(pr) {
@@ -113,6 +122,7 @@ function markers(urls, flagsByUrl) {
 function prChip(pr, flagsByUrl) {
   return h('div', { class: 'pr' },
     link(pr.url, `#${pr.number}`, { class: 'ref', title: pr.title }),
+    titleLine(pr.short, pr.title),
     reviewState(pr),
     ciState(pr),
     pr.sandboxUrl && link(pr.sandboxUrl, 'Sandbox ↗', { class: 'sandbox' }),
@@ -128,8 +138,11 @@ function itemRow(item, flagsByUrl) {
       h('span', { class: `pill status ${ticket.statusCategory}` }, ticket.status),
       !ticket.assignedToMe && ticket.assignee && h('span', { class: 'muted' }, `with ${ticket.assignee}`),
       markers([ticket.url], flagsByUrl))
-    : h('div', { class: 'ticket' }, h('span', { class: 'summary' }, prs[0]?.title ?? ''));
-  return h('li', { class: 'item' }, title, prs.length > 0 && h('div', { class: 'prs' }, prs.map((pr) => prChip(pr, flagsByUrl))));
+    : null;
+
+  // A PR with no ticket is the whole item, so it sits flush instead of under an empty title.
+
+  return h('li', { class: 'item' }, title, prs.length > 0 && h('div', { class: title ? 'prs' : 'prs solo' }, prs.map((pr) => prChip(pr, flagsByUrl))));
 }
 
 function groupCard(group, flagsByUrl) {
@@ -142,14 +155,50 @@ function groupCard(group, flagsByUrl) {
 // Renders the little Markdown Claude writes: numbered and bulleted lists, paragraphs, bold, code
 // and links. Everything else stays plain text.
 
+// PR numbers and ticket keys in Claude's answer link to the board's own items, with titles on hover.
+
+function refIndex() {
+  const index = new Map();
+  for (const group of latest?.groups ?? []) {
+    for (const item of group.items) {
+      if (item.ticket) {
+        index.set(item.ticket.key, { url: item.ticket.url, title: item.ticket.summary });
+      }
+      for (const pr of item.prs) {
+        index.set(`#${pr.number}`, { url: pr.url, title: pr.title });
+      }
+    }
+  }
+  for (const flag of latest?.flags ?? []) {
+    index.set(flag.label.replace(/^.*(?=#)/, ''), { url: flag.url, title: flag.title });
+  }
+  return index;
+}
+
+function linkRefs(text) {
+  const index = refIndex();
+  const nodes = [];
+  let last = 0;
+  for (const match of text.matchAll(/#\d+|(?<![A-Za-z0-9])[A-Z][A-Z0-9]+-\d+/g)) {
+    const ref = index.get(match[0]);
+    if (!ref) {
+      continue;
+    }
+    nodes.push(text.slice(last, match.index), link(ref.url, match[0], { title: ref.title }));
+    last = match.index + match[0].length;
+  }
+  nodes.push(text.slice(last));
+  return nodes;
+}
+
 function inline(text) {
   const nodes = [];
   const pattern = /\*\*([^*]+)\*\*|`([^`]+)`|\[([^\]]+)\]\((https?:[^)\s]+)\)/g;
   let last = 0;
   for (const match of text.matchAll(pattern)) {
-    nodes.push(text.slice(last, match.index));
+    nodes.push(linkRefs(text.slice(last, match.index)));
     if (match[1]) {
-      nodes.push(h('strong', {}, match[1]));
+      nodes.push(h('strong', {}, linkRefs(match[1])));
     } else if (match[2]) {
       nodes.push(h('code', {}, match[2]));
     } else {
@@ -157,7 +206,7 @@ function inline(text) {
     }
     last = match.index + match[0].length;
   }
-  nodes.push(text.slice(last));
+  nodes.push(linkRefs(text.slice(last)));
   return nodes;
 }
 

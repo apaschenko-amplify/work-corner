@@ -1,7 +1,7 @@
 import type { Config } from './config.ts';
 import type { PullRequest, ReviewRequest } from './github.ts';
 import type { Ticket } from './jira.ts';
-import { findSandboxUrl, prKeys, type Snapshot } from './model.ts';
+import { findSandboxUrl, prKeys, type ShortTitle, shortTitle, type Snapshot } from './model.ts';
 import { formatAge, workdaysBetween } from './time.ts';
 
 export type Tier = 'needs-you' | 'waiting' | 'hygiene';
@@ -26,6 +26,8 @@ export interface Flag {
   tier: Tier;
   label: string;
   url: string;
+  title: string;
+  short: ShortTitle;
   text: string;
 }
 
@@ -89,14 +91,16 @@ function reviewRequestFlags(requests: ReviewRequest[], now: Date): Flag[] {
     tier: 'needs-you',
     label: `${request.repo.split('/')[1]}#${request.number}`,
     url: request.url,
-    text: `${request.author} asked for your review ${formatAge(request.createdAt, now)} ago: ${request.title}`,
+    title: request.title,
+    short: shortTitle(request.title),
+    text: `${request.author} asked for your review ${formatAge(request.createdAt, now)} ago`,
   }));
 }
 
 function prFlags(pr: PullRequest, tickets: Map<string, Ticket>, snapshot: Snapshot, config: Config, now: Date): Flag[] {
   const flags: Flag[] = [];
   const flag = (rule: RuleId, tier: Tier, text: string): void => {
-    flags.push({ rule, tier, label: prLabel(pr), url: pr.url, text });
+    flags.push({ rule, tier, label: prLabel(pr), url: pr.url, title: pr.title, short: shortTitle(pr.title), text });
   };
 
   if (pr.reviewDecision === 'CHANGES_REQUESTED') {
@@ -161,7 +165,7 @@ function prFlags(pr: PullRequest, tickets: Map<string, Ticket>, snapshot: Snapsh
 function ticketFlags(ticket: Ticket, hasPr: boolean, config: Config, now: Date): Flag[] {
   const flags: Flag[] = [];
   const flag = (rule: RuleId, tier: Tier, text: string): void => {
-    flags.push({ rule, tier, label: ticket.key, url: ticket.url, text });
+    flags.push({ rule, tier, label: ticket.key, url: ticket.url, title: ticket.summary, short: { tags: [], text: ticket.summary }, text });
   };
   if (config.statuses.inQa.includes(ticket.status)) {
     const who = ticket.assignee && !ticket.assignedToMe ? ` with ${ticket.assignee}` : '';

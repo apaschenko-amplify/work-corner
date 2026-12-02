@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { findSandboxUrl, linkWork, teamGroups } from '../src/core/model.ts';
+import { findSandboxUrl, linkWork, shortTitle, teamGroups } from '../src/core/model.ts';
 import { makeConfig, makePr, makeSnapshot, makeTicket } from './helpers.ts';
 
 const config = makeConfig();
@@ -68,4 +68,11 @@ test('team tickets group by configured epic, in config order, skipping empty epi
     ['ABC-200', ['ABC-7']],
     ['ABC-100', ['ABC-6', 'ABC-5']],
   ]);
+});
+
+test('short titles drop tags, commit type and ticket key, and keep tags as pills', () => {
+  assert.deepEqual(shortTitle('[DNM] feat: ABC-12 add the widget'), { tags: ['DNM'], text: 'add the widget' });
+  assert.deepEqual(shortTitle('fix(core)!: ABC-3: tidy up'), { tags: [], text: 'tidy up' });
+  assert.deepEqual(shortTitle('[DNM] ABC-9 Sandbox for the widget'), { tags: ['DNM'], text: 'Sandbox for the widget' });
+  assert.deepEqual(shortTitle('Update dependency axios'), { tags: [], text: 'Update dependency axios' });
 });
