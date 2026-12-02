@@ -1,0 +1,206 @@
+export interface Config {
+  port: number;
+  refreshMinutes: number;
+  staleWorkdays: number;
+  github: {
+    repos: string[];
+  };
+  jira: {
+    site: string;
+    cloudId: string;
+    email: string;
+    keychainService: string;
+    extraJql: string;
+  };
+  team: {
+    epics: string[];
+  };
+  statuses: {
+    inDev: string[];
+    inReview: string[];
+    inQa: string[];
+  };
+  checks: {
+    stale: boolean;
+    ticketPrMismatch: boolean;
+    testingSection: boolean;
+    devServerMention: boolean;
+    aiFooter: boolean;
+    pocLink: boolean;
+    sandboxLink: boolean;
+  };
+  hygiene: {
+    testingHeading: string;
+    aiFooter: string;
+    pocLinkEpics: string[];
+  };
+  claude: {
+    command: string;
+    model: string;
+  };
+}
+
+export const DEFAULT_CONFIG: Config = {
+  port: 4477,
+  refreshMinutes: 15,
+  staleWorkdays: 5,
+  github: {
+    repos: [],
+  },
+  jira: {
+    site: '',
+    cloudId: '',
+    email: '',
+    keychainService: 'work-corner-jira',
+    extraJql: '',
+  },
+  team: {
+    epics: [],
+  },
+  statuses: {
+    inDev: ['To Do', 'In Progress'],
+    inReview: ['Code Review'],
+    inQa: ['Testing', 'QA'],
+  },
+  checks: {
+    stale: true,
+    ticketPrMismatch: true,
+    testingSection: true,
+    devServerMention: true,
+    aiFooter: false,
+    pocLink: false,
+    sandboxLink: true,
+  },
+  hygiene: {
+    testingHeading: 'Testing',
+    aiFooter: '',
+    pocLinkEpics: [],
+  },
+  claude: {
+    command: 'claude',
+    model: 'sonnet',
+  },
+};
+
+export type FieldType = 'number' | 'string' | 'boolean' | 'list';
+
+export interface Field {
+  path: string;
+  section: string;
+  label: string;
+  help: string;
+  type: FieldType;
+  min?: number;
+}
+
+// One entry per setting. The Settings page renders this list, and validation walks it.
+
+export const FIELDS: Field[] = [
+  { path: 'refreshMinutes', section: 'General', label: 'Refresh every (minutes)', help: 'How often the server fetches fresh data.', type: 'number', min: 1 },
+  { path: 'staleWorkdays', section: 'General', label: 'Stale after (working days)', help: 'Flag a PR or ticket with no updates for this many weekdays.', type: 'number', min: 1 },
+  { path: 'port', section: 'General', label: 'Port', help: 'Takes effect after a restart.', type: 'number', min: 1 },
+
+  { path: 'github.repos', section: 'GitHub', label: 'Repositories', help: 'One owner/name per line. Your open PRs in these repos are shown.', type: 'list' },
+
+  { path: 'jira.site', section: 'Jira', label: 'Site', help: 'For example acme.atlassian.net. Used for ticket links.', type: 'string' },
+  { path: 'jira.cloudId', section: 'Jira', label: 'Cloud id', help: 'Scoped API tokens call api.atlassian.com with this id.', type: 'string' },
+  { path: 'jira.email', section: 'Jira', label: 'Account email', help: 'The email the API token belongs to.', type: 'string' },
+  { path: 'jira.keychainService', section: 'Jira', label: 'Keychain service', help: 'The Keychain item that holds the API token.', type: 'string' },
+  { path: 'jira.extraJql', section: 'Jira', label: 'Extra JQL', help: 'Optional. Matching tickets are added to your own.', type: 'string' },
+
+  { path: 'team.epics', section: 'Team', label: 'Epics', help: "One epic key per line. Other people's open tickets in these epics fill the Team section. Leave empty to hide it.", type: 'list' },
+
+  { path: 'statuses.inDev', section: 'Statuses', label: 'In development', help: 'Jira statuses that mean work has not reached review.', type: 'list' },
+  { path: 'statuses.inReview', section: 'Statuses', label: 'In review', help: 'Jira statuses that mean the PR is in code review.', type: 'list' },
+  { path: 'statuses.inQa', section: 'Statuses', label: 'In QA', help: 'Jira statuses that mean the ticket is waiting on QA.', type: 'list' },
+
+  { path: 'checks.stale', section: 'Checks', label: 'Stale work', help: 'Flag PRs and tickets with no recent updates.', type: 'boolean' },
+  { path: 'checks.ticketPrMismatch', section: 'Checks', label: 'Ticket and PR disagree', help: 'Flag a ticket still in development whose PR is approved.', type: 'boolean' },
+  { path: 'checks.testingSection', section: 'Checks', label: 'Missing testing section', help: 'Flag ready PRs without the testing heading below.', type: 'boolean' },
+  { path: 'checks.devServerMention', section: 'Checks', label: 'Testing mentions a dev server', help: 'QA tests on sandboxes, so testing steps should not start a dev server.', type: 'boolean' },
+  { path: 'checks.aiFooter', section: 'Checks', label: 'Missing AI footer', help: 'Flag PRs without the footer text below.', type: 'boolean' },
+  { path: 'checks.pocLink', section: 'Checks', label: 'Missing POC report link', help: 'Flag PRs on the epics below with no Notion link.', type: 'boolean' },
+  { path: 'checks.sandboxLink', section: 'Checks', label: 'Sandbox without a link', help: 'Flag PRs labelled "sandbox" whose bot comment has no Sandbox link yet.', type: 'boolean' },
+
+  { path: 'hygiene.testingHeading', section: 'Check details', label: 'Testing heading', help: 'The PR body heading that holds QA steps.', type: 'string' },
+  { path: 'hygiene.aiFooter', section: 'Check details', label: 'AI footer text', help: 'Text every PR body should contain.', type: 'string' },
+  { path: 'hygiene.pocLinkEpics', section: 'Check details', label: 'Epics that need a POC link', help: 'One epic key per line.', type: 'list' },
+
+  { path: 'claude.command', section: 'What next', label: 'Claude command', help: 'The claude CLI, by name or full path.', type: 'string' },
+  { path: 'claude.model', section: 'What next', label: 'Model', help: 'Passed to claude --model.', type: 'string' },
+];
+
+export function getPath(obj: unknown, path: string): unknown {
+  let current: unknown = obj;
+  for (const key of path.split('.')) {
+    if (current === null || typeof current !== 'object') {
+      return undefined;
+    }
+    current = (current as Record<string, unknown>)[key];
+  }
+  return current;
+}
+
+function setPath(obj: Record<string, unknown>, path: string, value: unknown): void {
+  const keys = path.split('.');
+  const last = keys.pop()!;
+  let current = obj;
+  for (const key of keys) {
+    current = current[key] as Record<string, unknown>;
+  }
+  current[last] = value;
+}
+
+function checkValue(field: Field, value: unknown): string | undefined {
+  switch (field.type) {
+    case 'number':
+      if (typeof value !== 'number' || !Number.isFinite(value)) {
+        return `${field.label} must be a number.`;
+      }
+      if (field.min !== undefined && value < field.min) {
+        return `${field.label} must be at least ${field.min}.`;
+      }
+      return undefined;
+    case 'string':
+      return typeof value === 'string' ? undefined : `${field.label} must be text.`;
+    case 'boolean':
+      return typeof value === 'boolean' ? undefined : `${field.label} must be on or off.`;
+    case 'list':
+      return Array.isArray(value) && value.every((item) => typeof item === 'string')
+        ? undefined
+        : `${field.label} must be a list of text.`;
+  }
+}
+
+export interface ParsedConfig {
+  config: Config;
+  errors: string[];
+}
+
+// Fills missing settings with defaults. An invalid setting keeps its default and adds an error.
+
+export function parseConfig(raw: unknown): ParsedConfig {
+  const config = structuredClone(DEFAULT_CONFIG);
+  const errors: string[] = [];
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { config, errors: raw === undefined ? [] : ['The config file must hold a JSON object.'] };
+  }
+  for (const field of FIELDS) {
+    const value = getPath(raw, field.path);
+    if (value === undefined) {
+      continue;
+    }
+    const error = checkValue(field, value);
+    if (error) {
+      errors.push(error);
+      continue;
+    }
+    const cleaned = field.type === 'list'
+      ? (value as string[]).map((item) => item.trim()).filter(Boolean)
+      : field.type === 'string'
+        ? (value as string).trim()
+        : value;
+    setPath(config as unknown as Record<string, unknown>, field.path, cleaned);
+  }
+  return { config, errors };
+}
