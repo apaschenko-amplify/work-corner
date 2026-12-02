@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { findSandboxUrl, linkWork, shortTitle, teamGroups } from '../src/core/model.ts';
+import { findSandboxUrl, linkWork, shortTitle, teamGroups, ticketStage } from '../src/core/model.ts';
 import { makeConfig, makePr, makeSnapshot, makeTicket } from './helpers.ts';
 
 const config = makeConfig();
@@ -75,4 +75,11 @@ test('short titles drop tags, commit type and ticket key, and keep tags as pills
   assert.deepEqual(shortTitle('fix(core)!: ABC-3: tidy up'), { tags: [], text: 'tidy up' });
   assert.deepEqual(shortTitle('[DNM] ABC-9 Sandbox for the widget'), { tags: ['DNM'], text: 'Sandbox for the widget' });
   assert.deepEqual(shortTitle('Update dependency axios'), { tags: [], text: 'Update dependency axios' });
+});
+
+test("a ticket's stage follows the configured statuses, then the Jira category", () => {
+  const stage = (status: string, statusCategory: 'new' | 'indeterminate' | 'done' = 'indeterminate') =>
+    ticketStage(makeTicket({ status, statusCategory }), config);
+  assert.deepEqual([stage('In Progress'), stage('Code Review'), stage('Testing'), stage('Closed', 'done')], [0, 1, 2, 3]);
+  assert.deepEqual([stage('Backlog', 'new'), stage('Blocked')], [0, 1]);
 });

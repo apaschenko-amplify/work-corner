@@ -37,8 +37,13 @@ export interface PrView {
 
 export interface WorkItem {
   ticket: Ticket | null;
+  stage: Stage | null;
   prs: PrView[];
 }
+
+// Where a ticket is on its way to done: 0 in development, 1 in review, 2 in QA, 3 done.
+
+export type Stage = 0 | 1 | 2 | 3;
 
 export interface EpicRef {
   key: string;
@@ -124,6 +129,25 @@ export function statusRank(ticket: Ticket | null, config: Config): number {
   return index === -1 ? 3 : index;
 }
 
+// Configured statuses decide the stage. A status the config doesn't list falls back on Jira's
+// category, which can only tell not started from started.
+
+export function ticketStage(ticket: Ticket, config: Config): Stage {
+  if (ticket.statusCategory === 'done') {
+    return 3;
+  }
+  if (config.statuses.inQa.includes(ticket.status)) {
+    return 2;
+  }
+  if (config.statuses.inReview.includes(ticket.status)) {
+    return 1;
+  }
+  if (config.statuses.inDev.includes(ticket.status)) {
+    return 0;
+  }
+  return ticket.statusCategory === 'new' ? 0 : 1;
+}
+
 function epicUrl(site: string, key: string): string {
   return site ? `https://${site}/browse/${key}` : '';
 }
@@ -133,13 +157,13 @@ function epicUrl(site: string, key: string): string {
 export function linkWork(snapshot: Snapshot, config: Config): WorkGroup[] {
   const items = new Map<string, WorkItem>();
   for (const ticket of snapshot.myTickets) {
-    items.set(ticket.key, { ticket, prs: [] });
+    items.set(ticket.key, { ticket, stage: ticketStage(ticket, config), prs: [] });
   }
   for (const pr of snapshot.prs) {
     const view = toPrView(pr, config);
     const linked = prKeys(pr).map((key) => items.get(key)).filter((item) => item !== undefined);
     if (linked.length === 0) {
-      items.set(`${pr.repo}#${pr.number}`, { ticket: null, prs: [view] });
+      items.set(`${pr.repo}#${pr.number}`, { ticket: null, stage: null, prs: [view] });
     }
     linked.forEach((item) => item.prs.push(view));
   }

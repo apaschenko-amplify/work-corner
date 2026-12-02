@@ -439,3 +439,51 @@ code {
   font-family: ui-monospace, Menlo, monospace;
   font-size: 12px;
 }
+
+.track {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+  cursor: help;
+}
+
+.track .stop {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--border);
+  border-radius: 50%;
+  background: var(--panel);
+}
+
+.track .stop.passed {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.track .stop.current {
+  width: 11px;
+  height: 11px;
+  border: 2.5px solid var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.track .stop.done {
+  border-color: var(--good);
+  background: var(--good);
+}
+
+.track .rail {
+  width: 12px;
+  height: 2px;
+  background: var(--border);
+}
+
+.track .rail.passed {
+  background: var(--accent);
+}
+
+.track-label {
+  margin-right: 8px;
+  color: var(--accent);
+  font-size: 12px;
+}

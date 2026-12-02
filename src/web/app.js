@@ -129,15 +129,29 @@ function prChip(pr, flagsByUrl) {
     markers([pr.url], flagsByUrl));
 }
 
+const STAGES = ['Dev', 'Review', 'QA', 'Done'];
+
+// Four stops from development to done, labeled with the ticket's own status. Passed stops are
+// filled and the current one is ringed. The track sits at the row's right edge, so tracks line up.
+
+function stageTrack(stage, status) {
+  return h('span', { class: 'track', title: `${status} (${STAGES[stage]} stage)` },
+    h('span', { class: 'track-label' }, status),
+    STAGES.map((name, index) => [
+      index > 0 && h('span', { class: `rail${index <= stage ? ' passed' : ''}` }),
+      h('span', { class: `stop${index < stage ? ' passed' : ''}${index === stage ? ' current' : ''}${stage === 3 ? ' done' : ''}`, title: name }),
+    ]));
+}
+
 function itemRow(item, flagsByUrl) {
-  const { ticket, prs } = item;
+  const { ticket, stage, prs } = item;
   const title = ticket
     ? h('div', { class: 'ticket' },
       link(ticket.url, ticket.key, { class: 'ref' }),
       h('span', { class: 'summary' }, ticket.summary),
-      h('span', { class: `pill status ${ticket.statusCategory}` }, ticket.status),
       !ticket.assignedToMe && ticket.assignee && h('span', { class: 'muted' }, `with ${ticket.assignee}`),
-      markers([ticket.url], flagsByUrl))
+      markers([ticket.url], flagsByUrl),
+      stageTrack(stage, ticket.status))
     : null;
 
   // A PR with no ticket is the whole item, so it sits flush instead of under an empty title.
