@@ -552,3 +552,87 @@ code {
   width: 22px;
   height: 22px;
 }
+
+.hero {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  margin-bottom: 16px;
+  padding: 8px 24px 8px 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: linear-gradient(100deg, color-mix(in srgb, #e8d5bb 35%, var(--panel)), var(--panel) 55%);
+}
+
+.scene {
+  flex: none;
+  width: 170px;
+  height: 183px;
+}
+
+.hero-text {
+  display: grid;
+  gap: 4px;
+}
+
+.hero-text p {
+  margin: 0;
+}
+
+.greeting {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.stat {
+  display: grid;
+  min-width: 120px;
+  padding: 8px 14px;
+  border-left: 4px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+}
+
+.stat-count {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-label {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.stat.needs {
+  border-left-color: var(--bad);
+}
+
+.stat.needs .stat-count {
+  color: var(--bad);
+}
+
+.stat.waiting {
+  border-left-color: var(--accent);
+}
+
+.stat.waiting .stat-count {
+  color: var(--accent);
+}
+
+.stat.hygiene {
+  border-left-color: var(--warn);
+}
+
+.stat.hygiene .stat-count {
+  color: var(--warn);
+}

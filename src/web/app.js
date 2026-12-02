@@ -1,3 +1,5 @@
+import { cornerScene, timeOfDay } from './scene.js';
+
 const board = document.getElementById('board');
 const updated = document.getElementById('updated');
 const refreshButton = document.getElementById('refresh');
@@ -347,6 +349,35 @@ function teamSection(team) {
   return details;
 }
 
+// ?hour=21 previews the scene at another time of day.
+
+function currentHour() {
+  const preview = Number(new URLSearchParams(location.search).get('hour'));
+  return Number.isInteger(preview) && preview >= 0 && preview < 24 && location.search.includes('hour=') ? preview : new Date().getHours();
+}
+
+const GREETINGS = { morning: 'Good morning.', day: 'Good afternoon.', evening: 'Good evening.', night: 'Working late?' };
+
+function stat(count, label, className) {
+  return h('div', { class: `stat ${className}` }, h('span', { class: 'stat-count' }, count), h('span', { class: 'stat-label' }, label));
+}
+
+function hero(data, tier) {
+  const needs = groupFlags(tier('needs-you')).length;
+  const waiting = groupFlags(tier('waiting')).length;
+  const hygiene = groupFlags(tier('hygiene')).length;
+  const hour = currentHour();
+  return h('section', { class: 'hero' },
+    cornerScene({ needs, refreshing: data.refreshing, hour }),
+    h('div', { class: 'hero-text' },
+      h('p', { class: 'greeting' }, GREETINGS[timeOfDay(hour)]),
+      h('p', { class: 'muted' }, needs === 0 ? 'Your corner is clear. Nothing needs you.' : `${needs} ${needs === 1 ? 'thing needs' : 'things need'} you today.`),
+      h('div', { class: 'stats' },
+        stat(needs, 'need you', 'needs'),
+        stat(waiting, 'waiting on others', 'waiting'),
+        stat(hygiene, 'to tidy', 'hygiene'))));
+}
+
 function render(data) {
   latest = data;
   const flagsByUrl = new Map();
@@ -360,6 +391,7 @@ function render(data) {
   board.replaceChildren(...[
     data.errors.length > 0 && h('section', { class: 'errors' },
       data.errors.map((error) => h('p', {}, h('strong', {}, `${error.source}: `), error.message))),
+    hero(data, tier),
     nextSection(),
     h('div', { class: 'columns' },
       flagSection('Needs you', tier('needs-you'), 'Your corner is clear. Nothing needs you right now.', 'needs', Boolean(data.fetchedAt)),

@@ -4,6 +4,9 @@ _What's in your corner today?_
 
 A local dashboard of your open GitHub PRs and Jira tickets, and what each one needs from you.
 
+- **Your corner:** an illustrated room with one sticky note per thing that needs you, a window that
+  follows the time of day, and a monitor that spins while data refreshes. Add `?hour=21` to the URL
+  to preview another time of day.
 - **Needs you:** review requests, requested changes, unanswered feedback, failing checks, tickets
   that disagree with their PRs, and stale work.
 - **Waiting on others:** PRs in review and tickets in QA, with who has them.
