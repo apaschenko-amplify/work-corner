@@ -546,3 +546,9 @@ code {
   align-items: center;
   gap: 4px;
 }
+
+.icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}

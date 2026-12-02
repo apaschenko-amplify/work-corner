@@ -32,6 +32,20 @@ function h(tag, attrs = {}, ...children) {
   return node;
 }
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+// One symbol from the icon sheet.
+
+function icon(name) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', 'icon');
+  svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS(SVG_NS, 'use');
+  use.setAttribute('href', `/icons.svg#${name}`);
+  svg.append(use);
+  return svg;
+}
+
 function link(href, text, attrs = {}) {
   return href ? h('a', { href, target: '_blank', rel: 'noopener', ...attrs }, text) : h('span', attrs, text);
 }
@@ -97,13 +111,15 @@ function flagText(flag) {
   return flag.heat ? h('span', { class: `age heat-${flag.heat}` }, flag.text) : flag.text;
 }
 
+const SECTION_ICONS = { needs: 'note', waiting: 'hourglass', hygiene: 'broom' };
+
 function flagSection(title, flags, emptyText, className, emptyArt = false) {
   const rows = groupFlags(flags);
   const empty = emptyArt
     ? h('div', { class: 'empty-art' }, h('img', { src: '/corner-clear.svg', alt: '', width: 120, height: 130 }), h('p', { class: 'muted' }, emptyText))
     : h('p', { class: 'muted' }, emptyText);
   return h('section', { class: `panel ${className}` },
-    h('h2', {}, title, h('span', { class: 'count' }, rows.length)),
+    h('h2', {}, icon(SECTION_ICONS[className]), title, h('span', { class: 'count' }, rows.length)),
     rows.length === 0
       ? empty
       : h('ul', { class: 'flags' }, rows.map((row) =>
@@ -279,7 +295,7 @@ function nextSection() {
   const { next, thinking } = nextState;
   const button = h('button', { type: 'button', disabled: thinking, onclick: askNext }, thinking ? 'Thinking…' : next ? 'Ask again' : 'Suggest what to do next');
   return h('section', { class: 'panel next' },
-    h('h2', {}, 'What next', next && h('span', { class: 'muted small' }, `written ${ago(next.at)}`), h('span', { class: 'spacer' }), button),
+    h('h2', {}, icon('bulb'), 'What next', next && h('span', { class: 'muted small' }, `written ${ago(next.at)}`), h('span', { class: 'spacer' }), button),
     next ? h('div', { class: 'md' }, markdown(next.text)) : h('p', { class: 'muted' }, 'Ask Claude to read this board and suggest where to start.'));
 }
 
@@ -315,7 +331,7 @@ function teamSection(team) {
   }
   const count = team.reduce((sum, group) => sum + group.tickets.length, 0);
   const details = h('details', { class: 'panel team', open: localStorage.getItem(TEAM_OPEN_KEY) === 'true' },
-    h('summary', {}, h('h2', {}, 'Team', h('span', { class: 'count' }, count))),
+    h('summary', {}, h('h2', {}, icon('chairs'), 'Team', h('span', { class: 'count' }, count))),
     team.map((group) => h('div', { class: 'team-epic' },
       h('h3', {}, link(group.epic.url, group.epic.key, { class: 'ref' }), ' ', group.epic.summary),
       h('ul', { class: 'items' }, group.tickets.map((ticket) =>
@@ -348,7 +364,7 @@ function render(data) {
     h('div', { class: 'columns' },
       flagSection('Needs you', tier('needs-you'), 'Your corner is clear. Nothing needs you right now.', 'needs', Boolean(data.fetchedAt)),
       flagSection('Waiting on others', tier('waiting'), 'Nothing is waiting on anyone.', 'waiting')),
-    h('h2', { class: 'section-title' }, 'Your work'),
+    h('h2', { class: 'section-title' }, icon('tray'), 'Your work'),
     data.groups.length === 0
       ? h('div', { class: 'empty-art' },
         h('img', { src: data.fetchedAt ? '/corner-clear.svg' : '/logo.svg', alt: '', width: 120, height: 130 }),

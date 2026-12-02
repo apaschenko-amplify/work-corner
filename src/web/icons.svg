@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <!-- Section icons in the logo's flat style. Each symbol is drawn on a 24-unit square. -->
+
+  <symbol id="bulb" viewBox="0 0 24 24">
+    <g stroke="#f0b429" stroke-width="1.6" stroke-linecap="round">
+      <line x1="12" y1="1.5" x2="12" y2="3.5"/>
+      <line x1="3.5" y1="5" x2="5" y2="6.5"/>
+      <line x1="20.5" y1="5" x2="19" y2="6.5"/>
+      <line x1="1.5" y1="12" x2="3.5" y2="12"/>
+      <line x1="20.5" y1="12" x2="22.5" y2="12"/>
+    </g>
+    <path d="M12,5 a6.5,6.5 0 0 1 4,11.6 v1.9 h-8 v-1.9 A6.5,6.5 0 0 1 12,5 Z" fill="#ffd166"/>
+    <path d="M9.5,9.5 a3,3 0 0 1 2.5,-2" fill="none" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/>
+    <rect x="8.5" y="18.5" width="7" height="2" rx="0.8" fill="#8b949e"/>
+    <rect x="9.5" y="20.7" width="5" height="1.8" rx="0.8" fill="#6e7781"/>
+  </symbol>
+
+  <symbol id="note" viewBox="0 0 24 24">
+    <g transform="rotate(-6 12 12)">
+      <path d="M4,4 h16 v11 l-5,5 h-11 Z" fill="#e5534b"/>
+      <path d="M20,15 h-5 v5 Z" fill="#b93a33"/>
+      <g stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity="0.85">
+        <line x1="7.5" y1="8.5" x2="16.5" y2="8.5"/>
+        <line x1="7.5" y1="12" x2="14" y2="12"/>
+      </g>
+    </g>
+    <circle cx="12" cy="3.6" r="1.8" fill="#2f3640"/>
+  </symbol>
+
+  <symbol id="hourglass" viewBox="0 0 24 24">
+    <path d="M7,4 h10 c0,4.5 -3.5,6 -3.5,8 c0,2 3.5,3.5 3.5,8 h-10 c0,-4.5 3.5,-6 3.5,-8 c0,-2 -3.5,-3.5 -3.5,-8 Z" fill="#dbe7fb"/>
+    <path d="M9.2,8 h5.6 c-0.7,1.6 -2.8,2.4 -2.8,3.6 c0,-1.2 -2.1,-2 -2.8,-3.6 Z" fill="#e3a72f"/>
+    <path d="M12,15 l3.6,4.2 h-7.2 Z" fill="#e3a72f"/>
+    <line x1="12" y1="12" x2="12" y2="15" stroke="#e3a72f" stroke-width="0.8"/>
+    <rect x="5" y="2" width="14" height="2.4" rx="1" fill="#4a7fe0"/>
+    <rect x="5" y="19.6" width="14" height="2.4" rx="1" fill="#4a7fe0"/>
+  </symbol>
+
+  <symbol id="broom" viewBox="0 0 24 24">
+    <line x1="19.5" y1="2.5" x2="11" y2="12.5" stroke="#8a5f3b" stroke-width="2" stroke-linecap="round"/>
+    <path d="M9.6,11 l4.4,3.8 l-1.6,1.9 l-4.4,-3.8 Z" fill="#c9673f"/>
+    <path d="M8,12.9 l4.4,3.8 l-4.6,5.8 c-1.8,0.3 -4.6,-2.1 -5.3,-4.5 Z" fill="#e3a72f"/>
+    <g stroke="#b9821c" stroke-width="0.8" stroke-linecap="round">
+      <line x1="7.4" y1="15.6" x2="4.6" y2="19"/>
+      <line x1="9.2" y1="17.1" x2="6.4" y2="20.6"/>
+    </g>
+    <g fill="#c9b79c">
+      <circle cx="3" cy="22" r="0.8"/>
+      <circle cx="6.2" cy="23" r="0.6"/>
+    </g>
+  </symbol>
+
+  <symbol id="tray" viewBox="0 0 24 24">
+    <rect x="6" y="3" width="12" height="11" rx="0.8" fill="#fff" stroke="#c9ced6" stroke-width="0.8"/>
+    <rect x="4.5" y="5.5" width="13" height="10" rx="0.8" fill="#fff" stroke="#c9ced6" stroke-width="0.8" transform="rotate(-5 11 10)"/>
+    <g stroke="#9aa4b1" stroke-width="0.9" stroke-linecap="round">
+      <line x1="7.5" y1="8.5" x2="14" y2="8"/>
+      <line x1="7.7" y1="11" x2="12.5" y2="10.6"/>
+    </g>
+    <path d="M2,12.5 h20 l-1.5,8.5 h-17 Z" fill="#a8774d"/>
+    <path d="M2,12.5 h20 v1.8 h-20 Z" fill="#8a5f3b"/>
+    <rect x="9" y="16" width="6" height="1.6" rx="0.8" fill="#7a5233"/>
+  </symbol>
+
+  <symbol id="chairs" viewBox="0 0 24 24">
+    <g fill="#4a7fe0">
+      <rect x="2" y="4" width="8" height="8" rx="2"/>
+      <rect x="1.5" y="12" width="9" height="2.6" rx="1"/>
+    </g>
+    <g stroke="#2f3640" stroke-width="1.2" stroke-linecap="round">
+      <line x1="3" y1="14.6" x2="3" y2="20"/>
+      <line x1="9" y1="14.6" x2="9" y2="20"/>
+      <line x1="15" y1="14.6" x2="15" y2="20"/>
+      <line x1="21" y1="14.6" x2="21" y2="20"/>
+    </g>
+    <g fill="#3f9b5a">
+      <rect x="14" y="4" width="8" height="8" rx="2"/>
+      <rect x="13.5" y="12" width="9" height="2.6" rx="1"/>
+    </g>
+  </symbol>
+</svg>
