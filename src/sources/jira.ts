@@ -89,3 +89,39 @@ export async function searchTickets(config: Config, buildJql: (dropped: Set<stri
   }
   return [];
 }
+
+export interface ProbeResult {
+  base: string;
+  status: number;
+  signedInAs: string | null;
+}
+
+// Asks each address who Jira thinks is calling. A rejected token can still search anonymously and
+// get an empty 200, so identity is the only reliable test. A scoped token only works through the
+// gateway, and a classic token works on both, so the pattern tells them apart.
+
+export async function probeJira(config: Config): Promise<ProbeResult[]> {
+  const token = await readToken(config);
+  const auth = `Basic ${Buffer.from(`${config.jira.email}:${token}`).toString('base64')}`;
+  const bases = [`https://${config.jira.site}`];
+  if (config.jira.cloudId) {
+    bases.unshift(`https://api.atlassian.com/ex/jira/${config.jira.cloudId}`);
+  }
+  const results: ProbeResult[] = [];
+  for (const base of bases) {
+    const response = await fetch(`${base}/rest/api/3/myself`, { headers: { Accept: 'application/json', Authorization: auth } });
+    const body = await response.json().catch(() => ({})) as { displayName?: string };
+    results.push({ base, status: response.status, signedInAs: response.ok ? body.displayName ?? '?' : null });
+  }
+  return results;
+}
+
+export async function tokenShape(config: Config): Promise<string> {
+  const token = await readToken(config);
+  const parts = [`${token.length} characters`];
+  if (/\s/.test(token)) {
+    parts.push('contains whitespace');
+  }
+  parts.push(token.startsWith('ATATT') ? 'Atlassian API token format' : 'not the usual ATATT… format');
+  return parts.join(', ');
+}

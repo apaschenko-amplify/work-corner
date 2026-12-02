@@ -3,6 +3,7 @@
 import { buildBoard } from './core/board.ts';
 import { loadConfig, CONFIG_PATH } from './server/config-store.ts';
 import { collect } from './server/collect.ts';
+import { probeJira, tokenShape } from './sources/jira.ts';
 import { run } from './sources/run.ts';
 
 let failures = 0;
@@ -34,9 +35,20 @@ for (const error of snapshot.errors) {
   report(false, `Fetching from ${error.source}`, error.message);
 }
 if (snapshot.errors.some((error) => error.message.includes(' 401'))) {
-  console.log('  Jira refused the token. A scoped token needs the read:jira-work scope and the cloud id set.');
-  console.log('  A classic token works with the cloud id left empty. Store a new one with:');
-  console.log(`  security add-generic-password -U -a ${config.jira.email} -s ${config.jira.keychainService} -w`);
+  await check('Jira token in Keychain', () => tokenShape(config));
+  const probes = await probeJira(config);
+  for (const probe of probes) {
+    report(probe.signedInAs !== null, `Jira sign-in at ${probe.base}`, probe.signedInAs ? `as ${probe.signedInAs}` : `${probe.status}`);
+  }
+  const [gateway, site] = config.jira.cloudId ? probes : [undefined, probes[0]];
+  if (site?.signedInAs && !gateway?.signedInAs) {
+    console.log('  This is a classic token. Clear the cloud id in Settings so requests go to the site.');
+  } else if (!site?.signedInAs && !gateway?.signedInAs) {
+    console.log('  Jira rejects this token everywhere. Check that the email matches the Atlassian account,');
+    console.log('  that the token has not expired or been revoked, and that it was copied whole.');
+    console.log('  Your organization may also block API tokens. Store a new token with:');
+    console.log(`  security add-generic-password -U -a ${config.jira.email} -s ${config.jira.keychainService} -w`);
+  }
 }
 report(snapshot.prs.length > 0 || config.github.repos.length === 0, 'Open PRs', `${snapshot.prs.length} found`);
 if (config.jira.site && !snapshot.errors.some((error) => error.source === 'jira')) {
