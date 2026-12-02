@@ -1,0 +1,144 @@
+import type { Config } from './config.ts';
+import type { Check, PullRequest, ReviewRequest } from './github.ts';
+import { extractKeys, type Ticket } from './jira.ts';
+
+export interface SourceError {
+  source: 'github' | 'jira' | 'team' | 'config';
+  message: string;
+}
+
+// Everything fetched in one refresh. The board is derived from it, so a settings change can
+// re-derive without fetching again.
+
+export interface Snapshot {
+  fetchedAt: string;
+  login: string;
+  prs: PullRequest[];
+  reviewRequests: ReviewRequest[];
+  myTickets: Ticket[];
+  teamTickets: Ticket[];
+  errors: SourceError[];
+}
+
+export interface PrView {
+  repo: string;
+  number: number;
+  title: string;
+  url: string;
+  isDraft: boolean;
+  reviewDecision: PullRequest['reviewDecision'];
+  updatedAt: string;
+  reviewers: string[];
+  failedChecks: Check[];
+  pendingChecks: number;
+  sandboxUrl: string | null;
+}
+
+export interface WorkItem {
+  ticket: Ticket | null;
+  prs: PrView[];
+}
+
+export interface EpicRef {
+  key: string;
+  summary: string;
+  url: string;
+}
+
+export interface WorkGroup {
+  epic: EpicRef | null;
+  items: WorkItem[];
+}
+
+export function prKeys(pr: Pick<PullRequest, 'title' | 'headRefName'>): string[] {
+  return extractKeys(pr.title, pr.headRefName);
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// The newest comment wins, because a redeployed sandbox gets a new URL.
+
+export function findSandboxUrl(pr: PullRequest, linkText: string): string | null {
+  const pattern = new RegExp(`\\[${escapeRegExp(linkText)}\\]\\((https?://[^)\\s]+)\\)`, 'g');
+  let found: string | null = null;
+  for (const item of pr.activity) {
+    for (const match of item.body.matchAll(pattern)) {
+      found = match[1] ?? found;
+    }
+  }
+  return found;
+}
+
+export function toPrView(pr: PullRequest, config: Config): PrView {
+  return {
+    repo: pr.repo,
+    number: pr.number,
+    title: pr.title,
+    url: pr.url,
+    isDraft: pr.isDraft,
+    reviewDecision: pr.reviewDecision,
+    updatedAt: pr.updatedAt,
+    reviewers: pr.reviewRequests,
+    failedChecks: pr.checks.filter((check) => check.state === 'failure'),
+    pendingChecks: pr.checks.filter((check) => check.state === 'pending').length,
+    sandboxUrl: findSandboxUrl(pr, config.hygiene.sandboxLinkText),
+  };
+}
+
+function statusRank(ticket: Ticket | null, config: Config): number {
+  if (!ticket) {
+    return 4;
+  }
+  const lists = [config.statuses.inDev, config.statuses.inReview, config.statuses.inQa];
+  const index = lists.findIndex((list) => list.includes(ticket.status));
+  return index === -1 ? 3 : index;
+}
+
+function epicUrl(site: string, key: string): string {
+  return site ? `https://${site}/browse/${key}` : '';
+}
+
+// Pairs each ticket with the PRs that name it. A PR that names no known ticket becomes its own item.
+
+export function linkWork(snapshot: Snapshot, config: Config): WorkGroup[] {
+  const items = new Map<string, WorkItem>();
+  for (const ticket of snapshot.myTickets) {
+    items.set(ticket.key, { ticket, prs: [] });
+  }
+  for (const pr of snapshot.prs) {
+    const view = toPrView(pr, config);
+    const linked = prKeys(pr).map((key) => items.get(key)).filter((item) => item !== undefined);
+    if (linked.length === 0) {
+      items.set(`${pr.repo}#${pr.number}`, { ticket: null, prs: [view] });
+    }
+    linked.forEach((item) => item.prs.push(view));
+  }
+
+  const groups = new Map<string, WorkGroup>();
+  for (const item of items.values()) {
+    const epic = item.ticket?.epic ?? null;
+    const id = epic?.key ?? '';
+    if (!groups.has(id)) {
+      groups.set(id, {
+        epic: epic ? { ...epic, url: epicUrl(config.jira.site, epic.key) } : null,
+        items: [],
+      });
+    }
+    groups.get(id)!.items.push(item);
+  }
+
+  for (const group of groups.values()) {
+    group.items.sort((a, b) =>
+      statusRank(a.ticket, config) - statusRank(b.ticket, config)
+      || (a.ticket?.key ?? '').localeCompare(b.ticket?.key ?? '', undefined, { numeric: true })
+      || (a.prs[0]?.number ?? 0) - (b.prs[0]?.number ?? 0));
+  }
+  return [...groups.values()].sort((a, b) => {
+    if (!a.epic || !b.epic) {
+      return a.epic ? -1 : b.epic ? 1 : 0;
+    }
+    return b.items.length - a.items.length || a.epic.summary.localeCompare(b.epic.summary);
+  });
+}

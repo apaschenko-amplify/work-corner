@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { findSandboxUrl, linkWork } from '../src/core/model.ts';
+import { makeConfig, makePr, makeSnapshot, makeTicket } from './helpers.ts';
+
+const config = makeConfig();
+
+test('PRs attach to the tickets their title or branch names', () => {
+  const groups = linkWork(makeSnapshot({
+    myTickets: [makeTicket({ key: 'ABC-1' }), makeTicket({ key: 'ABC-2' })],
+    prs: [
+      makePr({ number: 1, title: 'feat: ABC-1 one', headRefName: 'x' }),
+      makePr({ number: 2, title: 'no key', headRefName: 'ABC-2_branch' }),
+    ],
+  }), config);
+  const items = groups[0]!.items;
+  assert.deepEqual(items.map((item) => [item.ticket?.key, item.prs.map((pr) => pr.number)]), [
+    ['ABC-1', [1]],
+    ['ABC-2', [2]],
+  ]);
+});
+
+test('a PR naming no known ticket becomes its own item in the no-epic group, which sorts last', () => {
+  const groups = linkWork(makeSnapshot({
+    myTickets: [makeTicket()],
+    prs: [makePr({ number: 7, title: 'chore: tidy', headRefName: 'tidy' })],
+  }), config);
+  assert.equal(groups.length, 2);
+  assert.equal(groups[1]!.epic, null);
+  assert.equal(groups[1]!.items[0]!.ticket, null);
+  assert.equal(groups[1]!.items[0]!.prs[0]!.number, 7);
+});
+
+test('items sort by status stage: development, review, QA, then the rest', () => {
+  const groups = linkWork(makeSnapshot({
+    myTickets: [
+      makeTicket({ key: 'ABC-1', status: 'QA' }),
+      makeTicket({ key: 'ABC-2', status: 'Blocked' }),
+      makeTicket({ key: 'ABC-3', status: 'Code Review' }),
+      makeTicket({ key: 'ABC-4', status: 'In Progress' }),
+    ],
+  }), config);
+  assert.deepEqual(groups[0]!.items.map((item) => item.ticket?.key), ['ABC-4', 'ABC-3', 'ABC-1', 'ABC-2']);
+});
+
+test('the newest sandbox link wins', () => {
+  const pr = makePr({
+    activity: [
+      { author: 'bot', at: '1', kind: 'comment', body: '[Sandbox](https://old.example.com)' },
+      { author: 'bot', at: '2', kind: 'comment', body: '- [Sandbox](https://new.example.com/discover)' },
+    ],
+  });
+  assert.equal(findSandboxUrl(pr, 'Sandbox'), 'https://new.example.com/discover');
+  assert.equal(findSandboxUrl(pr, 'Other'), null);
+});
