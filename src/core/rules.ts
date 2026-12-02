@@ -29,6 +29,15 @@ export interface Flag {
   title: string;
   short: ShortTitle;
   text: string;
+  heat?: Heat;
+}
+
+// How overdue stale work is: 1 past the threshold, 2 past twice it, 3 past four times it.
+
+export type Heat = 1 | 2 | 3;
+
+export function staleHeat(days: number, threshold: number): Heat {
+  return days >= threshold * 4 ? 3 : days >= threshold * 2 ? 2 : 1;
 }
 
 function prLabel(pr: { repo: string; number: number }): string {
@@ -99,8 +108,8 @@ function reviewRequestFlags(requests: ReviewRequest[], now: Date): Flag[] {
 
 function prFlags(pr: PullRequest, tickets: Map<string, Ticket>, snapshot: Snapshot, config: Config, now: Date): Flag[] {
   const flags: Flag[] = [];
-  const flag = (rule: RuleId, tier: Tier, text: string): void => {
-    flags.push({ rule, tier, label: prLabel(pr), url: pr.url, title: pr.title, short: shortTitle(pr.title), text });
+  const flag = (rule: RuleId, tier: Tier, text: string, heat?: Heat): void => {
+    flags.push({ rule, tier, label: prLabel(pr), url: pr.url, title: pr.title, short: shortTitle(pr.title), text, heat });
   };
 
   if (pr.reviewDecision === 'CHANGES_REQUESTED') {
@@ -129,7 +138,7 @@ function prFlags(pr: PullRequest, tickets: Map<string, Ticket>, snapshot: Snapsh
 
   const staleDays = workdaysBetween(new Date(pr.updatedAt), now);
   if (config.checks.stale && staleDays >= config.staleWorkdays) {
-    flag('stale', 'needs-you', `No updates for ${staleDays} working days`);
+    flag('stale', 'needs-you', `No updates for ${staleDays} working days`, staleHeat(staleDays, config.staleWorkdays));
   }
 
   if (!pr.isDraft && pr.reviewDecision === 'REVIEW_REQUIRED' && flags.length === 0) {
@@ -168,8 +177,8 @@ function prFlags(pr: PullRequest, tickets: Map<string, Ticket>, snapshot: Snapsh
 
 function ticketFlags(ticket: Ticket, hasPr: boolean, config: Config, now: Date): Flag[] {
   const flags: Flag[] = [];
-  const flag = (rule: RuleId, tier: Tier, text: string): void => {
-    flags.push({ rule, tier, label: ticket.key, url: ticket.url, title: ticket.summary, short: { tags: [], text: ticket.summary }, text });
+  const flag = (rule: RuleId, tier: Tier, text: string, heat?: Heat): void => {
+    flags.push({ rule, tier, label: ticket.key, url: ticket.url, title: ticket.summary, short: { tags: [], text: ticket.summary }, text, heat });
   };
   if (config.statuses.inQa.includes(ticket.status)) {
     const who = ticket.assignee && !ticket.assignedToMe ? ` with ${ticket.assignee}` : '';
@@ -181,7 +190,7 @@ function ticketFlags(ticket: Ticket, hasPr: boolean, config: Config, now: Date):
 
   const staleDays = workdaysBetween(new Date(ticket.updatedAt), now);
   if (config.checks.stale && ticket.assignedToMe && !hasPr && staleDays >= config.staleWorkdays) {
-    flag('stale', 'needs-you', `${ticket.status}, no updates for ${staleDays} working days`);
+    flag('stale', 'needs-you', `${ticket.status}, no updates for ${staleDays} working days`, staleHeat(staleDays, config.staleWorkdays));
   }
   return flags;
 }

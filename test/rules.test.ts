@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { evaluate, lastUnansweredFeedback, testingSection } from '../src/core/rules.ts';
+import { evaluate, lastUnansweredFeedback, staleHeat, testingSection } from '../src/core/rules.ts';
 import { workdaysBetween } from '../src/core/time.ts';
 import { makeConfig, makePr, makeSnapshot, makeTicket } from './helpers.ts';
 
@@ -129,4 +129,8 @@ test('review requests need me', () => {
   assert.equal(flags[0]!.label, 'app#9');
   assert.equal(flags[0]!.text, 'pat asked for your review 2 days ago');
   assert.equal(flags[0]!.title, 'Fix');
+});
+
+test('stale work heats up at two and four times the threshold', () => {
+  assert.deepEqual([5, 9, 10, 19, 20].map((days) => staleHeat(days, 5)), [1, 1, 2, 2, 3]);
 });

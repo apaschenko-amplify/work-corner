@@ -487,3 +487,25 @@ code {
   color: var(--accent);
   font-size: 12px;
 }
+
+.age {
+  padding: 0 7px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+.age.heat-1 {
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  color: var(--warn);
+}
+
+.age.heat-2 {
+  background: color-mix(in srgb, #d9622b 18%, transparent);
+  color: #c2531f;
+}
+
+.age.heat-3 {
+  background: color-mix(in srgb, var(--bad) 18%, transparent);
+  color: var(--bad);
+  font-weight: 600;
+}

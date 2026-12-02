@@ -62,11 +62,17 @@ function titleLine(short, full) {
 function groupFlags(flags) {
   const rows = new Map();
   for (const flag of flags) {
-    const row = rows.get(flag.url) ?? { label: flag.label, url: flag.url, title: flag.title, short: flag.short, texts: [] };
-    row.texts.push(flag.text);
+    const row = rows.get(flag.url) ?? { label: flag.label, url: flag.url, title: flag.title, short: flag.short, flags: [] };
+    row.flags.push(flag);
     rows.set(flag.url, row);
   }
   return [...rows.values()];
+}
+
+// Stale work shows as a chip that warms from amber to red the longer it sits.
+
+function flagText(flag) {
+  return flag.heat ? h('span', { class: `age heat-${flag.heat}` }, flag.text) : flag.text;
 }
 
 function flagSection(title, flags, emptyText, className, emptyArt = false) {
@@ -81,7 +87,7 @@ function flagSection(title, flags, emptyText, className, emptyArt = false) {
       : h('ul', { class: 'flags' }, rows.map((row) =>
         h('li', {},
           h('div', { class: 'head' }, link(row.url, row.label, { class: 'ref', title: row.title }), titleLine(row.short, row.title)),
-          h('div', { class: 'texts' }, row.texts.join(' · '))))));
+          h('div', { class: 'texts' }, row.flags.map((flag, index) => [index > 0 && ' · ', flagText(flag)]))))));
 }
 
 function reviewState(pr) {
