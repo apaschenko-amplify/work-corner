@@ -130,12 +130,12 @@ export const FIELDS: Field[] = [
   { path: 'checks.testingSection', section: 'Checks', label: 'Missing testing section', help: 'Flag ready PRs without the testing heading below.', type: 'boolean' },
   { path: 'checks.devServerMention', section: 'Checks', label: 'Testing mentions a dev server', help: 'QA tests on sandboxes, so testing steps should not start a dev server.', type: 'boolean' },
   { path: 'checks.aiFooter', section: 'Checks', label: 'Missing AI footer', help: 'Flag PRs without the footer text below.', type: 'boolean' },
-  { path: 'checks.pocLink', section: 'Checks', label: 'Missing POC report link', help: 'Flag PRs on the epics below with no Notion link.', type: 'boolean' },
-  { path: 'checks.sandboxLink', section: 'Checks', label: 'Sandbox without a link', help: 'Flag PRs with the sandbox label whose bot comment has no sandbox link yet.', type: 'boolean' },
+  { path: 'checks.pocLink', section: 'Checks', label: 'Missing pitch or POC link', help: 'Flag PRs on the epics below with no Notion link, such as the pitch or a POC report.', type: 'boolean' },
+  { path: 'checks.sandboxLink', section: 'Checks', label: 'Sandbox without a link', help: 'Flag PRs with the sandbox label whose bot comment has no sandbox link yet, or whose sandbox deploy check failed.', type: 'boolean' },
 
   { path: 'hygiene.testingHeading', section: 'Check details', label: 'Testing heading', help: 'The PR body heading that holds QA steps.', type: 'string' },
   { path: 'hygiene.aiFooter', section: 'Check details', label: 'AI footer text', help: 'Text every PR body should contain.', type: 'string' },
-  { path: 'hygiene.pocLinkEpics', section: 'Check details', label: 'Epics that need a POC link', help: 'One epic key per line.', type: 'list' },
+  { path: 'hygiene.pocLinkEpics', section: 'Check details', label: 'Epics that need a pitch or POC link', help: 'One epic key per line.', type: 'list' },
   { path: 'hygiene.sandboxLabel', section: 'Check details', label: 'Sandbox label', help: 'The PR label that deploys a sandbox.', type: 'string' },
   { path: 'hygiene.sandboxLinkText', section: 'Check details', label: 'Sandbox link text', help: 'The text of the sandbox link in the bot comment, for example [Sandbox](https://...).', type: 'string' },
 

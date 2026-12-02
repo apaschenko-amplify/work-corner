@@ -98,6 +98,12 @@ test('hygiene skips plain drafts but checks drafts that deploy a sandbox', () =>
   assert.deepEqual(rules(makeSnapshot({ prs: [{ ...draft, labels: ['sandbox'] }] })), ['#1 testing-section', '#1 sandbox-link']);
 });
 
+test('a failed sandbox deploy is named as such', () => {
+  const pr = makePr({ labels: ['sandbox'], reviewDecision: '', body: goodBody, checks: [{ name: 'pr_sandbox_create', state: 'failure', url: '' }] });
+  const flag = evaluate(makeSnapshot({ prs: [pr] }), config, now).find((f) => f.rule === 'sandbox-link');
+  assert.equal(flag?.text, 'Sandbox deploy failed');
+});
+
 test('testing steps that start a dev server are flagged', () => {
   const pr = makePr({ body: '## Testing\n\nRun `yarn dev-server`.', reviewDecision: '' });
   assert.deepEqual(rules(makeSnapshot({ prs: [pr] })), ['#1 dev-server']);

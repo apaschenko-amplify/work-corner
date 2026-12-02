@@ -153,11 +153,15 @@ function prFlags(pr: PullRequest, tickets: Map<string, Ticket>, snapshot: Snapsh
     }
     const needsPoc = linked.some((ticket) => ticket.epic && config.hygiene.pocLinkEpics.includes(ticket.epic.key));
     if (config.checks.pocLink && needsPoc && !NOTION_PATTERN.test(pr.body)) {
-      flag('poc-link', 'hygiene', 'No POC report link');
+      flag('poc-link', 'hygiene', 'No pitch or POC link');
     }
   }
+
+  // The deploy check is the failed check whose name contains the sandbox label.
+
   if (config.checks.sandboxLink && pr.labels.includes(config.hygiene.sandboxLabel) && !findSandboxUrl(pr, config.hygiene.sandboxLinkText)) {
-    flag('sandbox-link', 'hygiene', 'Sandbox label set, but no sandbox link yet');
+    const deployFailed = failed.some((check) => check.name.includes(config.hygiene.sandboxLabel));
+    flag('sandbox-link', 'hygiene', deployFailed ? 'Sandbox deploy failed' : 'Sandbox label set, but no sandbox link yet');
   }
   return flags;
 }
