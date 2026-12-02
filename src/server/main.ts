@@ -2,10 +2,11 @@ import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 
 import { buildBoard } from '../core/board.ts';
+import { FIELDS, parseConfig } from '../core/config.ts';
 import type { Snapshot } from '../core/model.ts';
 import { loadSnapshot, saveSnapshot } from './cache.ts';
 import { collect } from './collect.ts';
-import { loadConfig } from './config-store.ts';
+import { CONFIG_PATH, loadConfig, saveConfig } from './config-store.ts';
 
 const WEB_DIR = new URL('../web/', import.meta.url);
 
@@ -13,6 +14,8 @@ const STATIC_FILES: Record<string, { file: string; type: string }> = {
   '/': { file: 'index.html', type: 'text/html; charset=utf-8' },
   '/app.js': { file: 'app.js', type: 'text/javascript; charset=utf-8' },
   '/style.css': { file: 'style.css', type: 'text/css; charset=utf-8' },
+  '/settings': { file: 'settings.html', type: 'text/html; charset=utf-8' },
+  '/settings.js': { file: 'settings.js', type: 'text/javascript; charset=utf-8' },
 };
 
 let snapshot: Snapshot | null = await loadSnapshot();
@@ -62,6 +65,14 @@ function isSameOrigin(req: IncomingMessage): boolean {
   return origin !== undefined && origin === `http://${req.headers.host}`;
 }
 
+async function readBody(req: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) {
+    chunks.push(chunk as Buffer);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
+
 type Handler = (req: IncomingMessage, res: ServerResponse) => Promise<void>;
 
 const routes: Record<string, Handler> = {
@@ -71,6 +82,24 @@ const routes: Record<string, Handler> = {
   'POST /api/refresh': async (_req, res) => {
     await refresh();
     sendJson(res, 200, await currentBoard());
+  },
+  'GET /api/config': async (_req, res) => {
+    const { config, errors } = await loadConfig();
+    sendJson(res, 200, { config, errors, fields: FIELDS, path: CONFIG_PATH });
+  },
+
+  // Unlike loading, saving refuses invalid values rather than falling back to defaults, so a typo
+  // never silently overwrites a setting.
+
+  'PUT /api/config': async (req, res) => {
+    const { config, errors } = parseConfig(await readBody(req));
+    if (errors.length > 0) {
+      sendJson(res, 400, { errors });
+      return;
+    }
+    await saveConfig(config);
+    await scheduleRefresh();
+    sendJson(res, 200, { config, errors: [] });
   },
 };
 

@@ -268,3 +268,59 @@ ul {
 .marker.hygiene {
   color: var(--warn);
 }
+
+fieldset.panel {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+legend {
+  padding: 0 6px;
+  font-weight: 600;
+}
+
+.setting {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 2px 16px;
+  align-items: start;
+}
+
+.setting label {
+  padding-top: 4px;
+  font-weight: 500;
+}
+
+.setting .help {
+  grid-column: 2;
+  margin: 0;
+  font-size: 12px;
+}
+
+.setting.boolean input {
+  justify-self: start;
+  margin-top: 6px;
+}
+
+.setting input[type="text"],
+.setting input[type="number"],
+.setting textarea {
+  width: 100%;
+  max-width: 520px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.setting textarea {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 13px;
+}
+
+.error {
+  color: var(--bad);
+}
