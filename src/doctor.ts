@@ -46,8 +46,9 @@ if (snapshot.errors.some((error) => error.message.includes(' 401'))) {
   } else if (!site?.signedInAs && !gateway?.signedInAs) {
     console.log('  Jira rejects this token everywhere. Check that the email matches the Atlassian account,');
     console.log('  that the token has not expired or been revoked, and that it was copied whole.');
-    console.log('  Your organization may also block API tokens. Store a new token with:');
-    console.log(`  security add-generic-password -U -a ${config.jira.email} -s ${config.jira.keychainService} -w`);
+    console.log('  Your organization may also block API tokens.');
+    console.log('  Copy the token, then run this. Prompting for it instead cuts it at 128 characters:');
+    console.log(`  security add-generic-password -U -a ${config.jira.email} -s ${config.jira.keychainService} -w "$(pbpaste)"`);
   }
 }
 report(snapshot.prs.length > 0 || config.github.repos.length === 0, 'Open PRs', `${snapshot.prs.length} found`);

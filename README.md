@@ -35,11 +35,14 @@ the page and the file always agree.
 
 1. Go to https://id.atlassian.com/manage-profile/security/api-tokens.
 2. Click **Create API token with scopes**, pick the **Jira** app and the `read:jira-work` scope.
-3. Store the token in Keychain. The command prompts for it:
+3. Copy the token, then store it in Keychain from the clipboard:
 
    ```sh
-   security add-generic-password -a you@example.com -s work-corner-jira -w
+   security add-generic-password -U -a you@example.com -s work-corner-jira -w "$(pbpaste)"
    ```
+
+   Don't let `security` prompt for it. The prompt silently cuts input at 128 characters, and
+   Atlassian tokens are longer.
 
 4. In Settings, set the Jira site, your email, the Keychain service name and the cloud id. Scoped
    tokens only work through `api.atlassian.com`, which needs the cloud id. Find it at

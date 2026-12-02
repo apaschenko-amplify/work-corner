@@ -123,5 +123,8 @@ export async function tokenShape(config: Config): Promise<string> {
     parts.push('contains whitespace');
   }
   parts.push(token.startsWith('ATATT') ? 'Atlassian API token format' : 'not the usual ATATT… format');
+  if (token.length === 128) {
+    parts.push("probably cut off, because the security prompt stops at 128 characters");
+  }
   return parts.join(', ');
 }
