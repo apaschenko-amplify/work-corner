@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { extractKeys, missingKeysFromError, myTicketsJql, normalizeTicket, type RawIssue, teamTicketsJql } from '../src/core/jira.ts';
+import { extractKeys, linkedTicketsJql, missingKeysFromError, normalizeTicket, type RawIssue, teamTicketsJql } from '../src/core/jira.ts';
 
 const { issues } = JSON.parse(readFileSync(new URL('fixtures/jira-search.json', import.meta.url), 'utf8')) as { issues: RawIssue[] };
 
@@ -24,9 +24,9 @@ test('keys come from titles and branch names, once each', () => {
   assert.deepEqual(extractKeys('ABC-34_branch-name'), ['ABC-34']);
 });
 
-test('my query adds PR keys and extra JQL only when present', () => {
-  assert.equal(myTicketsJql([], ''), '(assignee = currentUser() AND statusCategory != Done) ORDER BY updated DESC');
-  assert.match(myTicketsJql(['ABC-12'], 'labels = x'), /OR key in \("ABC-12"\) OR \(labels = x\) ORDER BY/);
+test('the linked query adds PR keys and extra JQL only when present', () => {
+  assert.equal(linkedTicketsJql([], ''), null);
+  assert.equal(linkedTicketsJql(['ABC-12'], 'labels = x'), 'key in ("ABC-12") OR (labels = x) ORDER BY updated DESC');
 });
 
 test('the team query excludes my own tickets', () => {

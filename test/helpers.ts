@@ -40,6 +40,7 @@ export function makeTicket(overrides: Partial<Ticket> = {}): Ticket {
     issueType: 'Story',
     updatedAt: '2026-12-01T12:00:00Z',
     epic: { key: 'ABC-100', summary: 'Things' },
+    assignedToMe: true,
     ...overrides,
   };
 }

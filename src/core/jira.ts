@@ -9,6 +9,7 @@ export interface Ticket {
   issueType: string;
   updatedAt: string;
   epic: { key: string; summary: string } | null;
+  assignedToMe: boolean;
 }
 
 interface RawIssue {
@@ -44,17 +45,20 @@ function quoteList(values: string[]): string {
   return values.map((value) => `"${value.replaceAll('"', '\\"')}"`).join(', ');
 }
 
-// Mine means assigned to me, plus anything my open PRs name, even after QA takes the ticket over.
+export const ASSIGNED_JQL = 'assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC';
 
-export function myTicketsJql(prKeys: string[], extraJql: string): string {
-  const clauses = ['(assignee = currentUser() AND statusCategory != Done)'];
+// Tickets my open PRs name stay mine even after QA takes them over. Returns null when there is
+// nothing to ask for.
+
+export function linkedTicketsJql(prKeys: string[], extraJql: string): string | null {
+  const clauses: string[] = [];
   if (prKeys.length > 0) {
     clauses.push(`key in (${quoteList(prKeys)})`);
   }
   if (extraJql) {
     clauses.push(`(${extraJql})`);
   }
-  return `${clauses.join(' OR ')} ORDER BY updated DESC`;
+  return clauses.length > 0 ? `${clauses.join(' OR ')} ORDER BY updated DESC` : null;
 }
 
 export function teamTicketsJql(epics: string[]): string {
@@ -82,6 +86,7 @@ export function normalizeTicket(site: string, raw: RawIssue): Ticket {
     issueType: raw.fields.issuetype?.name ?? '',
     updatedAt: raw.fields.updated ?? '',
     epic: parent ? { key: parent.key, summary: parent.fields?.summary ?? parent.key } : null,
+    assignedToMe: false,
   };
 }
 
