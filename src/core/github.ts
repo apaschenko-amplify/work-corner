@@ -1,0 +1,160 @@
+export type CheckState = 'success' | 'failure' | 'pending' | 'skipped';
+
+export interface Check {
+  name: string;
+  state: CheckState;
+  url: string;
+}
+
+export interface Activity {
+  author: string;
+  at: string;
+  kind: 'comment' | 'review';
+  state?: string;
+  body: string;
+}
+
+export interface PullRequest {
+  repo: string;
+  number: number;
+  title: string;
+  url: string;
+  author: string;
+  isDraft: boolean;
+  reviewDecision: 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED' | '';
+  createdAt: string;
+  updatedAt: string;
+  headRefName: string;
+  labels: string[];
+  body: string;
+  checks: Check[];
+  activity: Activity[];
+  reviewRequests: string[];
+}
+
+export interface ReviewRequest {
+  repo: string;
+  number: number;
+  title: string;
+  url: string;
+  author: string;
+  isDraft: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// The raw shapes below cover only the fields `gh` returns that this app reads.
+
+interface RawCheck {
+  __typename?: string;
+  name?: string | null;
+  context?: string | null;
+  status?: string | null;
+  conclusion?: string | null;
+  state?: string | null;
+  detailsUrl?: string | null;
+  targetUrl?: string | null;
+}
+
+interface RawPullRequest {
+  number: number;
+  title: string;
+  url: string;
+  author?: { login: string } | null;
+  isDraft: boolean;
+  reviewDecision?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  headRefName: string;
+  labels?: { name: string }[];
+  body?: string | null;
+  statusCheckRollup?: RawCheck[] | null;
+  reviews?: { author?: { login: string } | null; state: string; submittedAt: string; body?: string }[];
+  comments?: { author?: { login: string } | null; createdAt: string; body?: string }[];
+  reviewRequests?: { login?: string; name?: string; slug?: string }[];
+}
+
+interface RawSearchResult {
+  number: number;
+  title: string;
+  url: string;
+  author?: { login: string } | null;
+  isDraft?: boolean;
+  createdAt: string;
+  updatedAt: string;
+  repository: { nameWithOwner: string };
+}
+
+const FAILED_CONCLUSIONS = new Set(['FAILURE', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE', 'ERROR']);
+
+function checkState(raw: RawCheck): CheckState {
+  // Check runs report a status and, once completed, a conclusion. Status contexts report one state.
+
+  const outcome = raw.conclusion || raw.state || '';
+  if (raw.status && raw.status !== 'COMPLETED') {
+    return 'pending';
+  }
+  if (outcome === 'SUCCESS' || outcome === 'NEUTRAL') {
+    return 'success';
+  }
+  if (outcome === 'SKIPPED') {
+    return 'skipped';
+  }
+  if (FAILED_CONCLUSIONS.has(outcome)) {
+    return 'failure';
+  }
+  return 'pending';
+}
+
+export function normalizePullRequest(repo: string, raw: RawPullRequest): PullRequest {
+  const reviews: Activity[] = (raw.reviews ?? []).map((review) => ({
+    author: review.author?.login ?? 'ghost',
+    at: review.submittedAt,
+    kind: 'review',
+    state: review.state,
+    body: review.body ?? '',
+  }));
+  const comments: Activity[] = (raw.comments ?? []).map((comment) => ({
+    author: comment.author?.login ?? 'ghost',
+    at: comment.createdAt,
+    kind: 'comment',
+    body: comment.body ?? '',
+  }));
+  const decision = raw.reviewDecision ?? '';
+  return {
+    repo,
+    number: raw.number,
+    title: raw.title,
+    url: raw.url,
+    author: raw.author?.login ?? 'ghost',
+    isDraft: raw.isDraft,
+    reviewDecision: decision === 'APPROVED' || decision === 'CHANGES_REQUESTED' || decision === 'REVIEW_REQUIRED' ? decision : '',
+    createdAt: raw.createdAt,
+    updatedAt: raw.updatedAt,
+    headRefName: raw.headRefName,
+    labels: (raw.labels ?? []).map((label) => label.name),
+    body: raw.body ?? '',
+    checks: (raw.statusCheckRollup ?? []).map((check) => ({
+      name: check.name || check.context || 'check',
+      state: checkState(check),
+      url: check.detailsUrl || check.targetUrl || '',
+    })),
+    activity: [...reviews, ...comments].sort((a, b) => a.at.localeCompare(b.at)),
+    reviewRequests: (raw.reviewRequests ?? []).map((request) => request.login ?? request.name ?? request.slug ?? '').filter(Boolean),
+  };
+}
+
+export function normalizeReviewRequest(raw: RawSearchResult): ReviewRequest {
+  return {
+    repo: raw.repository.nameWithOwner,
+    number: raw.number,
+    title: raw.title,
+    url: raw.url,
+    author: raw.author?.login ?? 'ghost',
+    isDraft: raw.isDraft ?? false,
+    createdAt: raw.createdAt,
+    updatedAt: raw.updatedAt,
+  };
+}
+
+export type { RawPullRequest, RawSearchResult };

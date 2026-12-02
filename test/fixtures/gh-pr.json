@@ -1,0 +1,26 @@
+{
+  "number": 101,
+  "title": "feat: ABC-12 add the widget",
+  "url": "https://github.com/acme/app/pull/101",
+  "author": { "login": "me" },
+  "isDraft": false,
+  "reviewDecision": "REVIEW_REQUIRED",
+  "createdAt": "2026-11-20T10:00:00Z",
+  "updatedAt": "2026-11-25T10:00:00Z",
+  "headRefName": "ABC-12_add-widget",
+  "labels": [{ "name": "sandbox" }],
+  "body": "## Testing\n\n1. Open the sandbox.",
+  "statusCheckRollup": [
+    { "__typename": "CheckRun", "name": "Test", "status": "COMPLETED", "conclusion": "FAILURE", "detailsUrl": "https://ci/test" },
+    { "__typename": "CheckRun", "name": "Lint", "status": "IN_PROGRESS", "conclusion": "", "detailsUrl": "https://ci/lint" },
+    { "__typename": "CheckRun", "name": "E2E", "status": "COMPLETED", "conclusion": "SKIPPED", "detailsUrl": "https://ci/e2e" },
+    { "__typename": "StatusContext", "context": "sandbox_create", "state": "SUCCESS", "targetUrl": "https://ci/sandbox" }
+  ],
+  "reviews": [
+    { "author": { "login": "rev" }, "state": "COMMENTED", "submittedAt": "2026-11-24T09:00:00Z", "body": "nit" }
+  ],
+  "comments": [
+    { "author": { "login": "bot" }, "createdAt": "2026-11-21T09:00:00Z", "body": "- [Sandbox](https://sb.example.com/discover)" }
+  ],
+  "reviewRequests": [{ "login": "rev" }, { "slug": "team-a" }]
+}
