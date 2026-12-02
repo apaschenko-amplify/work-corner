@@ -1,5 +1,5 @@
 import type { Config } from '../core/config.ts';
-import { ASSIGNED_JQL, linkedTicketsJql, type Ticket } from '../core/jira.ts';
+import { ASSIGNED_JQL, linkedTicketsJql, teamTicketsJql, type Ticket } from '../core/jira.ts';
 import { prKeys, type Snapshot, type SourceError } from '../core/model.ts';
 import { fetchLogin, fetchMyPullRequests, fetchReviewRequests } from '../sources/github.ts';
 import { isJiraConfigured, searchTickets } from '../sources/jira.ts';
@@ -57,6 +57,13 @@ export async function collect(config: Config): Promise<Snapshot> {
     snapshot.myTickets = await collectTickets(config, keys);
   } catch (error) {
     errors.push({ source: 'jira', message: message(error) });
+  }
+  if (config.team.epics.length > 0) {
+    try {
+      snapshot.teamTickets = await searchTickets(config, () => teamTicketsJql(config.team.epics));
+    } catch (error) {
+      errors.push({ source: 'team', message: message(error) });
+    }
   }
   return snapshot;
 }

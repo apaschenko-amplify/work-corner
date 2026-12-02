@@ -136,6 +136,30 @@ function groupCard(group, flagsByUrl) {
   return h('section', { class: 'panel group' }, heading, h('ul', { class: 'items' }, group.items.map((item) => itemRow(item, flagsByUrl))));
 }
 
+const TEAM_OPEN_KEY = 'work-corner.team-open';
+
+function teamSection(team) {
+  if (team.length === 0) {
+    return false;
+  }
+  const count = team.reduce((sum, group) => sum + group.tickets.length, 0);
+  const details = h('details', { class: 'panel team', open: localStorage.getItem(TEAM_OPEN_KEY) === 'true' },
+    h('summary', {}, h('h2', {}, 'Team', h('span', { class: 'count' }, count))),
+    team.map((group) => h('div', { class: 'team-epic' },
+      h('h3', {}, link(group.epic.url, group.epic.key, { class: 'ref' }), ' ', group.epic.summary),
+      h('ul', { class: 'items' }, group.tickets.map((ticket) =>
+        h('li', { class: 'item' }, h('div', { class: 'ticket' },
+          link(ticket.url, ticket.key, { class: 'ref' }),
+          h('span', { class: 'summary' }, ticket.summary),
+          h('span', { class: `pill status ${ticket.statusCategory}` }, ticket.status),
+          ticket.assignee
+            ? h('span', { class: 'muted' }, ticket.assignee)
+            : h('span', { class: 'pill unassigned' }, 'Unassigned'),
+          h('span', { class: 'muted' }, `updated ${ago(ticket.updatedAt)}`))))))));
+  details.addEventListener('toggle', () => localStorage.setItem(TEAM_OPEN_KEY, String(details.open)));
+  return details;
+}
+
 function render(data) {
   latest = data;
   const flagsByUrl = new Map();
@@ -157,6 +181,7 @@ function render(data) {
       ? h('p', { class: 'muted' }, data.fetchedAt ? 'No open work found.' : 'Fetching for the first time…')
       : data.groups.map((group) => groupCard(group, flagsByUrl)),
     flagSection('PR hygiene', tier('hygiene'), 'Every PR body looks ready for QA.', 'hygiene'),
+    teamSection(data.team),
   ].flat().filter(Boolean));
   renderStatus();
 }

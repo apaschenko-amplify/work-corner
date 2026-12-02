@@ -50,6 +50,11 @@ export interface WorkGroup {
   items: WorkItem[];
 }
 
+export interface TeamGroup {
+  epic: EpicRef;
+  tickets: Ticket[];
+}
+
 export function prKeys(pr: Pick<PullRequest, 'title' | 'headRefName'>): string[] {
   return extractKeys(pr.title, pr.headRefName);
 }
@@ -87,7 +92,7 @@ export function toPrView(pr: PullRequest, config: Config): PrView {
   };
 }
 
-function statusRank(ticket: Ticket | null, config: Config): number {
+export function statusRank(ticket: Ticket | null, config: Config): number {
   if (!ticket) {
     return 4;
   }
@@ -140,5 +145,22 @@ export function linkWork(snapshot: Snapshot, config: Config): WorkGroup[] {
       return a.epic ? -1 : b.epic ? 1 : 0;
     }
     return b.items.length - a.items.length || a.epic.summary.localeCompare(b.epic.summary);
+  });
+}
+
+// Other people's open tickets on the configured epics, in the configured epic order.
+
+export function teamGroups(snapshot: Snapshot, config: Config): TeamGroup[] {
+  return config.team.epics.flatMap((key) => {
+    const tickets = snapshot.teamTickets
+      .filter((ticket) => ticket.epic?.key === key)
+      .sort((a, b) => statusRank(a, config) - statusRank(b, config)
+        || (a.assignee ?? '\uffff').localeCompare(b.assignee ?? '\uffff')
+        || a.key.localeCompare(b.key, undefined, { numeric: true }));
+    if (tickets.length === 0) {
+      return [];
+    }
+    const summary = tickets[0]!.epic?.summary ?? key;
+    return [{ epic: { key, summary, url: epicUrl(config.jira.site, key) }, tickets }];
   });
 }

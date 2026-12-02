@@ -324,3 +324,29 @@ legend {
 .error {
   color: var(--bad);
 }
+
+.team summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.team summary::-webkit-details-marker {
+  display: none;
+}
+
+.team summary h2::before {
+  content: "▸";
+  color: var(--muted);
+}
+
+.team[open] summary h2::before {
+  content: "▾";
+}
+
+.team-epic {
+  margin-top: 10px;
+}
+
+.pill.unassigned {
+  color: var(--warn);
+}

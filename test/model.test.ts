@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { findSandboxUrl, linkWork } from '../src/core/model.ts';
+import { findSandboxUrl, linkWork, teamGroups } from '../src/core/model.ts';
 import { makeConfig, makePr, makeSnapshot, makeTicket } from './helpers.ts';
 
 const config = makeConfig();
@@ -53,4 +53,19 @@ test('the newest sandbox link wins', () => {
   });
   assert.equal(findSandboxUrl(pr, 'Sandbox'), 'https://new.example.com/discover');
   assert.equal(findSandboxUrl(pr, 'Other'), null);
+});
+
+test('team tickets group by configured epic, in config order, skipping empty epics', () => {
+  const cfg = makeConfig({ team: { epics: ['ABC-200', 'ABC-100', 'ABC-300'] } });
+  const groups = teamGroups(makeSnapshot({
+    teamTickets: [
+      makeTicket({ key: 'ABC-5', assignee: null, status: 'In Progress' }),
+      makeTicket({ key: 'ABC-6', assignee: 'Quinn', status: 'In Progress' }),
+      makeTicket({ key: 'ABC-7', status: 'Code Review', epic: { key: 'ABC-200', summary: 'Other' } }),
+    ],
+  }), cfg);
+  assert.deepEqual(groups.map((group) => [group.epic.key, group.tickets.map((ticket) => ticket.key)]), [
+    ['ABC-200', ['ABC-7']],
+    ['ABC-100', ['ABC-6', 'ABC-5']],
+  ]);
 });
