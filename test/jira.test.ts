@@ -21,6 +21,7 @@ test('a ticket without parent or assignee normalizes to nulls', () => {
 
 test('keys come from titles and branch names, once each', () => {
   assert.deepEqual(extractKeys('[DNM] feat: ABC-12 add', 'ABC-12_add-widget', 'fix: XY2-3 and abc-4'), ['ABC-12', 'XY2-3']);
+  assert.deepEqual(extractKeys('ABC-34_branch-name'), ['ABC-34']);
 });
 
 test('my query adds PR keys and extra JQL only when present', () => {

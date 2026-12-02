@@ -26,7 +26,9 @@ interface RawIssue {
 
 export const TICKET_FIELDS = ['summary', 'status', 'assignee', 'priority', 'issuetype', 'updated', 'parent'];
 
-const KEY_PATTERN = /\b[A-Z][A-Z0-9]+-\d+\b/g;
+// Lookarounds rather than \b, because branch names put an underscore right after the key.
+
+const KEY_PATTERN = /(?<![A-Za-z0-9])[A-Z][A-Z0-9]+-\d+(?!\d)/g;
 
 export function extractKeys(...texts: string[]): string[] {
   const keys = new Set<string>();
