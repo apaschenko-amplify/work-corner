@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { evaluate, lastUnansweredFeedback, testingSection } from '../src/core/rules.ts';
+import { workdaysBetween } from '../src/core/time.ts';
+import { makeConfig, makePr, makeSnapshot, makeTicket } from './helpers.ts';
+
+const now = new Date('2026-12-02T12:00:00Z');
+const config = makeConfig();
+const goodBody = '## Testing\n\n1. Open the sandbox.';
+
+function rules(snapshot: Parameters<typeof evaluate>[0], cfg = config): string[] {
+  return evaluate(snapshot, cfg, now).map((flag) => `${flag.label} ${flag.rule}`);
+}
+
+test('Friday to Monday is one working day', () => {
+  assert.equal(workdaysBetween(new Date(2026, 10, 27), new Date(2026, 10, 30)), 1);
+  assert.equal(workdaysBetween(new Date(2026, 10, 30), new Date(2026, 10, 30)), 0);
+});
+
+test('a reply from me answers earlier feedback, and approvals and bots never count', () => {
+  const pr = makePr({
+    activity: [
+      { author: 'rev', at: '2026-12-01T01:00:00Z', kind: 'review', state: 'COMMENTED', body: '' },
+      { author: 'me', at: '2026-12-01T02:00:00Z', kind: 'comment', body: 'fixed' },
+      { author: 'rev', at: '2026-12-01T03:00:00Z', kind: 'review', state: 'APPROVED', body: '' },
+      { author: 'deploy-bot', at: '2026-12-01T04:00:00Z', kind: 'comment', body: 'deployed' },
+      { author: 'ci[bot]', at: '2026-12-01T05:00:00Z', kind: 'comment', body: 'ok' },
+    ],
+  });
+  assert.equal(lastUnansweredFeedback(pr, 'me', makeConfig({ github: { repos: [], ignoreAuthors: ['deploy-bot'] } })), null);
+  assert.equal(lastUnansweredFeedback(pr, 'me', config)?.author, 'deploy-bot');
+});
+
+test('the testing section ends at the next heading of the same level', () => {
+  const body = '## Testing\n\nstep\n### Detail\nmore\n## Other\nlocalhost';
+  assert.equal(testingSection(body, 'Testing'), '\nstep\n### Detail\nmore');
+  assert.equal(testingSection('no headings', 'Instructions'), null);
+});
+
+test('a clean PR in review only waits', () => {
+  assert.deepEqual(rules(makeSnapshot({ prs: [makePr({ body: goodBody, reviewRequests: ['rev'] })] })), ['#1 in-review']);
+});
+
+test('failing checks and requested changes need me, and the PR is not listed as waiting', () => {
+  const pr = makePr({
+    body: goodBody,
+    reviewDecision: 'CHANGES_REQUESTED',
+    checks: [
+      { name: 'Test', state: 'failure', url: '' },
+      { name: 'Test', state: 'failure', url: '' },
+    ],
+  });
+  const flags = evaluate(makeSnapshot({ prs: [pr] }), config, now);
+  assert.deepEqual(flags.map((flag) => flag.rule), ['changes-requested', 'ci-failing']);
+  assert.equal(flags[1]!.text, 'Failing: Test');
+});
+
+test('an approved PR on a ticket still in development is a mismatch', () => {
+  const snapshot = makeSnapshot({
+    myTickets: [makeTicket({ status: 'In Progress' })],
+    prs: [makePr({ body: goodBody, reviewDecision: 'APPROVED' })],
+  });
+  assert.deepEqual(rules(snapshot), ['#1 ticket-pr-mismatch']);
+});
+
+test('stale PRs and stale PR-less tickets need me, but tickets with PRs are judged by the PR', () => {
+  const old = '2026-11-20T12:00:00Z';
+  const snapshot = makeSnapshot({
+    myTickets: [makeTicket({ key: 'ABC-1', updatedAt: old }), makeTicket({ key: 'ABC-2', updatedAt: old })],
+    prs: [makePr({ body: goodBody, updatedAt: old, reviewDecision: '' })],
+  });
+  assert.deepEqual(rules(snapshot), ['#1 stale', 'ABC-2 stale']);
+  assert.deepEqual(rules(snapshot, makeConfig({ checks: { ...config.checks, stale: false } })), []);
+});
+
+test('a ticket in QA waits on its assignee', () => {
+  const flags = evaluate(makeSnapshot({
+    myTickets: [makeTicket({ status: 'QA', assignee: 'Quinn', assignedToMe: false })],
+  }), config, now);
+  assert.equal(flags[0]!.rule, 'in-qa');
+  assert.match(flags[0]!.text, /^QA with Quinn/);
+});
+
+test('hygiene skips plain drafts but checks drafts that deploy a sandbox', () => {
+  const draft = makePr({ isDraft: true, reviewDecision: '' });
+  assert.deepEqual(rules(makeSnapshot({ prs: [draft] })), []);
+  assert.deepEqual(rules(makeSnapshot({ prs: [{ ...draft, labels: ['sandbox'] }] })), ['#1 testing-section', '#1 sandbox-link']);
+});
+
+test('testing steps that start a dev server are flagged', () => {
+  const pr = makePr({ body: '## Testing\n\nRun `yarn dev-server`.', reviewDecision: '' });
+  assert.deepEqual(rules(makeSnapshot({ prs: [pr] })), ['#1 dev-server']);
+});
+
+test('the POC link is required only on configured epics', () => {
+  const cfg = makeConfig({
+    checks: { ...config.checks, pocLink: true },
+    hygiene: { ...config.hygiene, pocLinkEpics: ['ABC-100'] },
+  });
+  const pr = makePr({ body: goodBody, reviewDecision: '' });
+  assert.deepEqual(rules(makeSnapshot({ myTickets: [makeTicket()], prs: [pr] }), cfg), ['#1 poc-link']);
+  const withLink = { ...pr, body: `${goodBody}\n[POC](https://www.notion.so/abc)` };
+  assert.deepEqual(rules(makeSnapshot({ myTickets: [makeTicket()], prs: [withLink] }), cfg), []);
+  const otherEpic = makeTicket({ epic: { key: 'ZZZ-1', summary: 'Other' } });
+  assert.deepEqual(rules(makeSnapshot({ myTickets: [otherEpic], prs: [pr] }), cfg), []);
+});
+
+test('review requests need me', () => {
+  const flags = evaluate(makeSnapshot({
+    reviewRequests: [{ repo: 'acme/app', number: 9, title: 'Fix', url: 'u', author: 'pat', isDraft: false, createdAt: '2026-11-30T12:00:00Z', updatedAt: '' }],
+  }), config, now);
+  assert.equal(flags[0]!.label, 'app#9');
+  assert.equal(flags[0]!.text, 'pat asked for your review 2 days ago: Fix');
+});

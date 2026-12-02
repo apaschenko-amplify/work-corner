@@ -1,0 +1,180 @@
+import type { Config } from './config.ts';
+import type { PullRequest, ReviewRequest } from './github.ts';
+import type { Ticket } from './jira.ts';
+import { findSandboxUrl, prKeys, type Snapshot } from './model.ts';
+import { formatAge, workdaysBetween } from './time.ts';
+
+export type Tier = 'needs-you' | 'waiting' | 'hygiene';
+
+export type RuleId =
+  | 'review-request'
+  | 'changes-requested'
+  | 'new-feedback'
+  | 'ci-failing'
+  | 'ticket-pr-mismatch'
+  | 'stale'
+  | 'in-review'
+  | 'in-qa'
+  | 'testing-section'
+  | 'dev-server'
+  | 'ai-footer'
+  | 'poc-link'
+  | 'sandbox-link';
+
+export interface Flag {
+  rule: RuleId;
+  tier: Tier;
+  label: string;
+  url: string;
+  text: string;
+}
+
+function prLabel(pr: { repo: string; number: number }): string {
+  return `#${pr.number}`;
+}
+
+function isIgnoredAuthor(login: string, config: Config): boolean {
+  return login.endsWith('[bot]') || config.github.ignoreAuthors.includes(login);
+}
+
+// Feedback is unanswered when someone else spoke after my last comment or review. Approvals
+// don't ask for anything, so they don't count.
+
+export function lastUnansweredFeedback(pr: PullRequest, login: string, config: Config): PullRequest['activity'][number] | null {
+  let lastMine = '';
+  let lastOther: PullRequest['activity'][number] | null = null;
+  for (const item of pr.activity) {
+    if (item.author === login) {
+      lastMine = item.at;
+    } else if (!isIgnoredAuthor(item.author, config) && item.state !== 'APPROVED') {
+      lastOther = item;
+    }
+  }
+  return lastOther && lastOther.at > lastMine ? lastOther : null;
+}
+
+// Returns the testing section's text, from its heading to the next heading of the same or higher
+// level. Returns null when the heading is missing.
+
+export function testingSection(body: string, heading: string): string | null {
+  const lines = body.split('\n');
+  const start = lines.findIndex((line) => /^#{1,6}\s/.test(line) && line.toLowerCase().includes(heading.toLowerCase()));
+  if (start === -1) {
+    return null;
+  }
+  const level = lines[start]!.match(/^#+/)![0].length;
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((line) => {
+    const match = line.match(/^(#+)\s/);
+    return match !== null && match[1]!.length <= level;
+  });
+  return (end === -1 ? rest : rest.slice(0, end)).join('\n');
+}
+
+const DEV_SERVER_PATTERN = /dev[- ]server|localhost|\byarn (run )?dev\b|\bnpm run dev\b/i;
+const NOTION_PATTERN = /notion\.(so|com|site)\//i;
+
+function reviewRequestFlags(requests: ReviewRequest[], now: Date): Flag[] {
+  return requests.map((request) => ({
+    rule: 'review-request',
+    tier: 'needs-you',
+    label: `${request.repo.split('/')[1]}#${request.number}`,
+    url: request.url,
+    text: `${request.author} asked for your review ${formatAge(request.createdAt, now)} ago: ${request.title}`,
+  }));
+}
+
+function prFlags(pr: PullRequest, tickets: Map<string, Ticket>, snapshot: Snapshot, config: Config, now: Date): Flag[] {
+  const flags: Flag[] = [];
+  const flag = (rule: RuleId, tier: Tier, text: string): void => {
+    flags.push({ rule, tier, label: prLabel(pr), url: pr.url, text });
+  };
+
+  if (pr.reviewDecision === 'CHANGES_REQUESTED') {
+    flag('changes-requested', 'needs-you', 'Changes requested');
+  }
+  const feedback = lastUnansweredFeedback(pr, snapshot.login, config);
+  if (feedback && pr.reviewDecision !== 'CHANGES_REQUESTED') {
+    flag('new-feedback', 'needs-you', `${feedback.author} left ${feedback.kind === 'review' ? 'a review' : 'a comment'} ${formatAge(feedback.at, now)} ago`);
+  }
+  const failed = pr.checks.filter((check) => check.state === 'failure');
+  if (failed.length > 0) {
+    flag('ci-failing', 'needs-you', `Failing: ${[...new Set(failed.map((check) => check.name))].join(', ')}`);
+  }
+
+  const linked = prKeys(pr).map((key) => tickets.get(key)).filter((ticket) => ticket !== undefined);
+  if (config.checks.ticketPrMismatch) {
+    for (const ticket of linked) {
+      if (pr.reviewDecision === 'APPROVED' && config.statuses.inDev.includes(ticket.status)) {
+        flag('ticket-pr-mismatch', 'needs-you', `PR is approved but ${ticket.key} is still ${ticket.status}`);
+      }
+      if (ticket.statusCategory === 'done') {
+        flag('ticket-pr-mismatch', 'needs-you', `${ticket.key} is ${ticket.status} but this PR is still open`);
+      }
+    }
+  }
+
+  const staleDays = workdaysBetween(new Date(pr.updatedAt), now);
+  if (config.checks.stale && staleDays >= config.staleWorkdays) {
+    flag('stale', 'needs-you', `No updates for ${staleDays} working days`);
+  }
+
+  if (!pr.isDraft && pr.reviewDecision === 'REVIEW_REQUIRED' && flags.length === 0) {
+    const who = pr.reviewRequests.length > 0 ? ` with ${pr.reviewRequests.join(', ')}` : '';
+    flag('in-review', 'waiting', `In review${who}, open ${formatAge(pr.createdAt, now)}`);
+  }
+
+  // Drafts are skipped unless they deploy a sandbox, because then QA reads them too.
+
+  const forQa = !pr.isDraft || pr.labels.includes(config.hygiene.sandboxLabel);
+  if (forQa) {
+    const section = testingSection(pr.body, config.hygiene.testingHeading);
+    if (config.checks.testingSection && section === null) {
+      flag('testing-section', 'hygiene', `No "${config.hygiene.testingHeading}" section`);
+    }
+    if (config.checks.devServerMention && section !== null && DEV_SERVER_PATTERN.test(section)) {
+      flag('dev-server', 'hygiene', 'Testing steps mention a dev server instead of a sandbox');
+    }
+    if (config.checks.aiFooter && config.hygiene.aiFooter && !pr.body.includes(config.hygiene.aiFooter)) {
+      flag('ai-footer', 'hygiene', 'Missing the AI footer');
+    }
+    const needsPoc = linked.some((ticket) => ticket.epic && config.hygiene.pocLinkEpics.includes(ticket.epic.key));
+    if (config.checks.pocLink && needsPoc && !NOTION_PATTERN.test(pr.body)) {
+      flag('poc-link', 'hygiene', 'No POC report link');
+    }
+  }
+  if (config.checks.sandboxLink && pr.labels.includes(config.hygiene.sandboxLabel) && !findSandboxUrl(pr, config.hygiene.sandboxLinkText)) {
+    flag('sandbox-link', 'hygiene', 'Sandbox label set, but no sandbox link yet');
+  }
+  return flags;
+}
+
+function ticketFlags(ticket: Ticket, hasPr: boolean, config: Config, now: Date): Flag[] {
+  const flags: Flag[] = [];
+  const flag = (rule: RuleId, tier: Tier, text: string): void => {
+    flags.push({ rule, tier, label: ticket.key, url: ticket.url, text });
+  };
+  if (config.statuses.inQa.includes(ticket.status)) {
+    const who = ticket.assignee && !ticket.assignedToMe ? ` with ${ticket.assignee}` : '';
+    flag('in-qa', 'waiting', `${ticket.status}${who}, updated ${formatAge(ticket.updatedAt, now)} ago`);
+    return flags;
+  }
+
+  // A ticket with a PR is judged by the PR's activity, which is where the work happens.
+
+  const staleDays = workdaysBetween(new Date(ticket.updatedAt), now);
+  if (config.checks.stale && ticket.assignedToMe && !hasPr && staleDays >= config.staleWorkdays) {
+    flag('stale', 'needs-you', `${ticket.status}, no updates for ${staleDays} working days`);
+  }
+  return flags;
+}
+
+export function evaluate(snapshot: Snapshot, config: Config, now: Date): Flag[] {
+  const tickets = new Map(snapshot.myTickets.map((ticket) => [ticket.key, ticket]));
+  const keysWithPr = new Set(snapshot.prs.flatMap((pr) => prKeys(pr)));
+  return [
+    ...reviewRequestFlags(snapshot.reviewRequests, now),
+    ...snapshot.prs.flatMap((pr) => prFlags(pr, tickets, snapshot, config, now)),
+    ...snapshot.myTickets.flatMap((ticket) => ticketFlags(ticket, keysWithPr.has(ticket.key), config, now)),
+  ];
+}

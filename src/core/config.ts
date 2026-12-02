@@ -4,6 +4,7 @@ export interface Config {
   staleWorkdays: number;
   github: {
     repos: string[];
+    ignoreAuthors: string[];
   };
   jira: {
     site: string;
@@ -48,6 +49,7 @@ export const DEFAULT_CONFIG: Config = {
   staleWorkdays: 5,
   github: {
     repos: [],
+    ignoreAuthors: [],
   },
   jira: {
     site: '',
@@ -105,6 +107,7 @@ export const FIELDS: Field[] = [
   { path: 'port', section: 'General', label: 'Port', help: 'Takes effect after a restart.', type: 'number', min: 1 },
 
   { path: 'github.repos', section: 'GitHub', label: 'Repositories', help: 'One owner/name per line. Your open PRs in these repos are shown.', type: 'list' },
+  { path: 'github.ignoreAuthors', section: 'GitHub', label: 'Ignore comments from', help: 'One login per line, such as deploy bots. Their comments never count as feedback. Logins ending in [bot] are always ignored.', type: 'list' },
 
   { path: 'jira.site', section: 'Jira', label: 'Site', help: 'For example acme.atlassian.net. Used for ticket links.', type: 'string' },
   { path: 'jira.cloudId', section: 'Jira', label: 'Cloud id', help: 'Scoped API tokens call api.atlassian.com with this id.', type: 'string' },
