@@ -1,0 +1,86 @@
+export interface Ticket {
+  key: string;
+  url: string;
+  summary: string;
+  status: string;
+  statusCategory: 'new' | 'indeterminate' | 'done';
+  assignee: string | null;
+  priority: string;
+  issueType: string;
+  updatedAt: string;
+  epic: { key: string; summary: string } | null;
+}
+
+interface RawIssue {
+  key: string;
+  fields: {
+    summary?: string;
+    status?: { name: string; statusCategory?: { key: string } };
+    assignee?: { displayName: string } | null;
+    priority?: { name: string } | null;
+    issuetype?: { name: string } | null;
+    updated?: string;
+    parent?: { key: string; fields?: { summary?: string; issuetype?: { name: string } } } | null;
+  };
+}
+
+export const TICKET_FIELDS = ['summary', 'status', 'assignee', 'priority', 'issuetype', 'updated', 'parent'];
+
+const KEY_PATTERN = /\b[A-Z][A-Z0-9]+-\d+\b/g;
+
+export function extractKeys(...texts: string[]): string[] {
+  const keys = new Set<string>();
+  for (const text of texts) {
+    for (const match of text.matchAll(KEY_PATTERN)) {
+      keys.add(match[0]);
+    }
+  }
+  return [...keys];
+}
+
+function quoteList(values: string[]): string {
+  return values.map((value) => `"${value.replaceAll('"', '\\"')}"`).join(', ');
+}
+
+// Mine means assigned to me, plus anything my open PRs name, even after QA takes the ticket over.
+
+export function myTicketsJql(prKeys: string[], extraJql: string): string {
+  const clauses = ['(assignee = currentUser() AND statusCategory != Done)'];
+  if (prKeys.length > 0) {
+    clauses.push(`key in (${quoteList(prKeys)})`);
+  }
+  if (extraJql) {
+    clauses.push(`(${extraJql})`);
+  }
+  return `${clauses.join(' OR ')} ORDER BY updated DESC`;
+}
+
+export function teamTicketsJql(epics: string[]): string {
+  return `parent in (${quoteList(epics)}) AND statusCategory != Done `
+    + 'AND (assignee != currentUser() OR assignee IS EMPTY) ORDER BY status, key';
+}
+
+// Jira rejects a whole query when `key in (...)` names a key that doesn't exist, and says which.
+
+export function missingKeysFromError(messages: string[]): string[] {
+  return messages.flatMap((message) => extractKeys(message));
+}
+
+export function normalizeTicket(site: string, raw: RawIssue): Ticket {
+  const category = raw.fields.status?.statusCategory?.key;
+  const parent = raw.fields.parent;
+  return {
+    key: raw.key,
+    url: `https://${site}/browse/${raw.key}`,
+    summary: raw.fields.summary ?? '',
+    status: raw.fields.status?.name ?? 'Unknown',
+    statusCategory: category === 'new' || category === 'done' ? category : 'indeterminate',
+    assignee: raw.fields.assignee?.displayName ?? null,
+    priority: raw.fields.priority?.name ?? '',
+    issueType: raw.fields.issuetype?.name ?? '',
+    updatedAt: raw.fields.updated ?? '',
+    epic: parent ? { key: parent.key, summary: parent.fields?.summary ?? parent.key } : null,
+  };
+}
+
+export type { RawIssue };
