@@ -137,21 +137,79 @@ function fold(id, className, heading, body, openByDefault = true) {
   return details;
 }
 
+const REASONS = {
+  'review-request': 'Review requests',
+  'changes-requested': 'Changes requested',
+  'new-feedback': 'New feedback',
+  'ci-failing': 'Failing checks',
+  'ticket-pr-mismatch': 'Ticket and PR disagree',
+  stale: 'Stale',
+};
+const HIDDEN_KEY = 'work-corner.hidden-reasons';
+
+function hiddenReasons() {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY)) ?? []);
+  } catch {
+    return new Set();
+  }
+}
+
+function toggleReason(rule) {
+  const hidden = hiddenReasons();
+  hidden.has(rule) ? hidden.delete(rule) : hidden.add(rule);
+  localStorage.setItem(HIDDEN_KEY, JSON.stringify([...hidden]));
+  render(latest);
+}
+
+// One chip per reason that has flags, or that is hidden. Clicking a chip hides or shows its flags.
+
+function reasonFilter(flags) {
+  const hidden = hiddenReasons();
+  const rules = Object.keys(REASONS).filter((rule) => hidden.has(rule) || flags.some((flag) => flag.rule === rule));
+  if (rules.length < 2 && hidden.size === 0) {
+    return false;
+  }
+  return h('div', { class: 'reasons', role: 'group', 'aria-label': 'Show or hide reasons' },
+    rules.map((rule) => h('button', {
+      type: 'button',
+      class: `reason${hidden.has(rule) ? ' hidden' : ''}`,
+      'aria-pressed': String(!hidden.has(rule)),
+      title: hidden.has(rule) ? 'Hidden. Click to show.' : 'Click to hide.',
+      onclick: () => toggleReason(rule),
+    }, REASONS[rule], h('span', { class: 'reason-count' }, groupFlags(flags.filter((flag) => flag.rule === rule)).length))));
+}
+
+function visibleNeeds(flags) {
+  const hidden = hiddenReasons();
+  return flags.filter((flag) => !hidden.has(flag.rule));
+}
+
 const SECTION_ICONS = { needs: 'note', waiting: 'hourglass', hygiene: 'broom' };
 
-function flagSection(title, flags, emptyText, className, emptyArt = false) {
+function flagSection(title, flags, emptyText, className, emptyArt = false, filter = false) {
   const rows = groupFlags(flags);
   const empty = emptyArt
     ? h('div', { class: 'empty-art' }, h('img', { src: '/corner-clear.svg', alt: '', width: 120, height: 130 }), h('p', { class: 'muted' }, emptyText))
     : h('p', { class: 'muted' }, emptyText);
   return fold(className, `panel ${className}`,
     h('h2', {}, icon(SECTION_ICONS[className]), title, h('span', { class: 'count' }, rows.length)),
-    rows.length === 0
+    [filter, rows.length === 0
       ? empty
       : h('ul', { class: 'flags' }, rows.map((row) =>
         h('li', {},
           h('div', { class: 'head' }, link(row.url, row.label, { class: 'ref', title: row.title }), titleLine(row.short, row.title), avatars(row.people)),
-          h('div', { class: 'texts' }, row.flags.map((flag, index) => [index > 0 && ' · ', flagText(flag)]))))));
+          h('div', { class: 'texts' }, row.flags.map((flag, index) => [index > 0 && ' · ', flagText(flag)])))))]);
+}
+
+// Hidden reasons drop out of the section, the hero count and the scene's sticky notes.
+
+function needsSection(flags, fetched) {
+  const visible = visibleNeeds(flags);
+  const emptyText = visible.length < flags.length
+    ? 'Nothing else needs you. Your filters hide the rest.'
+    : 'Your corner is clear. Nothing needs you right now.';
+  return flagSection('Needs you', visible, emptyText, 'needs', fetched, reasonFilter(flags));
 }
 
 function reviewState(pr) {
@@ -386,7 +444,7 @@ function stat(count, label, className) {
 }
 
 function hero(data, tier) {
-  const needs = groupFlags(tier('needs-you')).length;
+  const needs = groupFlags(visibleNeeds(tier('needs-you'))).length;
   const waiting = groupFlags(tier('waiting')).length;
   const hygiene = groupFlags(tier('hygiene')).length;
   const hour = currentHour();
@@ -417,7 +475,7 @@ function render(data) {
     hero(data, tier),
     nextSection(),
     h('div', { class: 'columns' },
-      flagSection('Needs you', tier('needs-you'), 'Your corner is clear. Nothing needs you right now.', 'needs', Boolean(data.fetchedAt)),
+      needsSection(tier('needs-you'), Boolean(data.fetchedAt)),
       flagSection('Waiting on others', tier('waiting'), 'Nothing is waiting on anyone.', 'waiting')),
     fold('work', 'work', h('h2', { class: 'section-title' }, icon('tray'), 'Your work'),
       data.groups.length === 0
