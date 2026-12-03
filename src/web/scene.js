@@ -38,14 +38,29 @@ const SKIES = {
 const NOTE_SLOTS = [39, 44, 49].flatMap((x) => [0, 1, 2].map((row) => ({ x, y: 6 + (x - 32) / 2 + row * 5.5 })));
 const NOTE_COLORS = ['#e5534b', '#e3a72f', '#f28b82', '#d94f8a'];
 
+// Past nine, the last slot holds a white note that counts the rest. Its text is sheared to lie
+// flat on the wall.
+
 function notes(count) {
-  return NOTE_SLOTS.slice(0, count).map(({ x, y }, index) => {
+  const overflow = count > NOTE_SLOTS.length ? count - NOTE_SLOTS.length + 1 : 0;
+  const shown = overflow ? NOTE_SLOTS.length - 1 : count;
+  const colored = NOTE_SLOTS.slice(0, shown).map(({ x, y }, index) => {
     const tilt = [0, 0.6, -0.5, 0.3][index % 4];
     return s('polygon', {
       points: `${x},${y + tilt} ${x + 4},${y + 2} ${x + 4},${y + 6} ${x},${y + 4 + tilt}`,
       fill: NOTE_COLORS[index % NOTE_COLORS.length],
     });
   });
+  if (!overflow) {
+    return colored;
+  }
+  const { x, y } = NOTE_SLOTS.at(-1);
+  return [...colored, s('g', { transform: `translate(${x} ${y}) matrix(1 0.5 0 1 0 0)` },
+    s('rect', { width: 4, height: 4, fill: '#fff', stroke: '#e5534b', 'stroke-width': 0.3 }),
+    s('text', {
+      x: 2, y: 2.85, 'text-anchor': 'middle', fill: '#c2362e',
+      'font-size': overflow > 9 ? 1.9 : 2.3, 'font-weight': 700, 'font-family': 'system-ui, sans-serif',
+    }, `+${overflow}`))];
 }
 
 function windowView(time) {
@@ -94,7 +109,7 @@ export function cornerScene({ needs, refreshing, hour }) {
   const lampOn = time === 'evening' || time === 'night';
   const label = needs === 0
     ? 'A tidy corner. Nothing needs you.'
-    : `${needs} ${needs === 1 ? 'thing needs' : 'things need'} you, one sticky note each.`;
+    : `${needs} ${needs === 1 ? 'thing needs' : 'things need'} you, shown as sticky notes.`;
   return s('svg', { class: 'scene', viewBox: '6 0 52 56', role: 'img', 'aria-label': label },
     s('title', {}, label),
     s('defs', {},
