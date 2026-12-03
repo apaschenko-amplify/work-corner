@@ -104,6 +104,77 @@ nav {
   gap: 10px;
 }
 
+.jump {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  flex: 1;
+}
+
+.jump-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-color: transparent;
+  background: none;
+  font-size: 13px;
+}
+
+.jump-link:hover {
+  background: var(--pill);
+}
+
+.jump-count {
+  padding: 0 7px;
+  border-radius: 10px;
+  background: var(--pill);
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.jump-link.needs .jump-count.some {
+  background: var(--bad);
+  color: #fff;
+}
+
+.jump-link.waiting .jump-count.some {
+  background: var(--accent);
+  color: #fff;
+}
+
+.jump-link.hygiene .jump-count.some {
+  background: var(--warn);
+  color: #fff;
+}
+
+/* Jumps land below the sticky header. */
+
+.fold {
+  scroll-margin-top: 100px;
+}
+
+.fold.flash {
+  animation: flash 1.2s ease-out;
+}
+
+@keyframes flash {
+  from {
+    box-shadow: 0 0 0 3px var(--accent);
+  }
+
+  to {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fold.flash {
+    animation: none;
+  }
+}
+
 button,
 .button {
   padding: 6px 12px;
@@ -649,10 +720,19 @@ code {
   display: grid;
   min-width: 120px;
   padding: 8px 14px;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
   border-left: 4px solid var(--border);
   border-radius: 8px;
   background: var(--panel);
   box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+}
+
+.stat:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgb(0 0 0 / 10%);
 }
 
 .stat-count {

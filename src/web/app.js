@@ -1,6 +1,7 @@
 import { cornerScene, timeOfDay } from './scene.js';
 
 const board = document.getElementById('board');
+const jumpBar = document.getElementById('jump');
 const updated = document.getElementById('updated');
 const refreshButton = document.getElementById('refresh');
 
@@ -158,7 +159,7 @@ function slide(details, body) {
 function fold(id, className, heading, body, openByDefault = true) {
   const content = h('div', { class: 'fold-body' }, body);
   const summary = h('summary', {}, heading);
-  const details = h('details', { class: `fold ${className}`, open: readFolds()[id] ?? openByDefault }, summary, content);
+  const details = h('details', { id: `fold-${id}`, class: `fold ${className}`, open: readFolds()[id] ?? openByDefault }, summary, content);
   summary.addEventListener('click', (event) => {
     if (event.target.closest('a, button')) {
       return;
@@ -475,7 +476,41 @@ function currentHour() {
 const GREETINGS = { morning: 'Good morning.', day: 'Good afternoon.', evening: 'Good evening.', night: 'Working late?' };
 
 function stat(count, label, className) {
-  return h('div', { class: `stat ${className}` }, h('span', { class: 'stat-count' }, count), h('span', { class: 'stat-label' }, label));
+  return h('button', { type: 'button', class: `stat ${className}`, title: 'Go to this section', onclick: () => jumpTo(className) },
+    h('span', { class: 'stat-count' }, count), h('span', { class: 'stat-label' }, label));
+}
+
+// Scrolls to a section, opening it first if it's collapsed, and flashes it so the eye lands there.
+
+function jumpTo(id) {
+  const target = document.getElementById(`fold-${id}`);
+  if (!target) {
+    return;
+  }
+  target.open = true;
+  target.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'start' });
+  target.classList.remove('flash');
+  void target.offsetWidth;
+  target.classList.add('flash');
+}
+
+// The header's section links. They carry the same counts as the hero, so the status stays in view
+// while you scroll.
+
+function renderJumpBar(data, tier) {
+  const workCount = data.groups.reduce((sum, group) => sum + group.items.length, 0);
+  const teamCount = data.team.reduce((sum, group) => sum + group.tickets.length, 0);
+  const links = [
+    ['next', 'What next', null],
+    ['needs', 'Needs you', groupFlags(visibleNeeds(tier('needs-you'))).length],
+    ['waiting', 'Waiting', groupFlags(tier('waiting')).length],
+    ['work', 'Your work', workCount],
+    ['hygiene', 'PR hygiene', groupFlags(tier('hygiene')).length],
+    data.team.length > 0 && ['team', 'Team', teamCount],
+  ].filter(Boolean);
+  jumpBar.replaceChildren(...links.map(([id, label, count]) =>
+    h('button', { type: 'button', class: `jump-link ${id}`, onclick: () => jumpTo(id) },
+      label, count !== null && h('span', { class: `jump-count${count > 0 ? ' some' : ''}` }, count))));
 }
 
 function hero(data, tier) {
@@ -521,6 +556,7 @@ function render(data) {
     flagSection('PR hygiene', tier('hygiene'), 'Every PR body looks ready for QA.', 'hygiene'),
     teamSection(data.team),
   ].flat().filter(Boolean));
+  renderJumpBar(data, tier);
   renderStatus();
 }
 
