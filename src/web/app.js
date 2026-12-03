@@ -126,11 +126,46 @@ function readFolds() {
   }
 }
 
-// A section or epic that collapses to its heading. Clicking the heading toggles it.
+const FOLD_MS = 250;
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+// Slides the body between its full height and zero. A closing body stays rendered until the slide
+// ends, so the details closes only then.
+
+function slide(details, body) {
+  const opening = !details.open;
+  if (opening) {
+    details.open = true;
+  }
+  if (reduceMotion.matches) {
+    details.open = opening;
+    return;
+  }
+  const full = `${body.scrollHeight}px`;
+  body.style.overflow = 'hidden';
+  const animation = body.animate(
+    { height: opening ? ['0px', full] : [full, '0px'], opacity: opening ? [0, 1] : [1, 0] },
+    { duration: FOLD_MS, easing: 'ease-in-out' },
+  );
+  animation.onfinish = () => {
+    body.style.overflow = '';
+    details.open = opening;
+  };
+}
+
+// A section or epic that collapses to its heading. Clicking the heading slides it open or shut.
 
 function fold(id, className, heading, body, openByDefault = true) {
-  const details = h('details', { class: `fold ${className}`, open: readFolds()[id] ?? openByDefault },
-    h('summary', {}, heading), body);
+  const content = h('div', { class: 'fold-body' }, body);
+  const summary = h('summary', {}, heading);
+  const details = h('details', { class: `fold ${className}`, open: readFolds()[id] ?? openByDefault }, summary, content);
+  summary.addEventListener('click', (event) => {
+    if (event.target.closest('a, button')) {
+      return;
+    }
+    event.preventDefault();
+    slide(details, content);
+  });
   details.addEventListener('toggle', () => {
     localStorage.setItem(FOLDS_KEY, JSON.stringify({ ...readFolds(), [id]: details.open }));
   });
