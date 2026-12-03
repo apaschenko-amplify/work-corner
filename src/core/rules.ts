@@ -99,7 +99,7 @@ function reviewRequestFlags(requests: ReviewRequest[], now: Date): Flag[] {
   return requests.map((request) => ({
     rule: 'review-request',
     tier: 'needs-you',
-    label: `${request.repo.split('/')[1]}#${request.number}`,
+    label: `${request.repo.split('/')[1]} #${request.number}`,
     url: request.url,
     title: request.title,
     short: shortTitle(request.title),
