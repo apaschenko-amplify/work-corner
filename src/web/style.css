@@ -439,6 +439,16 @@ legend {
   padding-top: 10px;
 }
 
+/* "Your work" is a bare fold, not a panel, so it carries the gap below itself. */
+
+.fold.work {
+  margin-bottom: 16px;
+}
+
+.fold.work > .fold-body > :last-child {
+  margin-bottom: 0;
+}
+
 .team-epic {
   margin-top: 10px;
 }
