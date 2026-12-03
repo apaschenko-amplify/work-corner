@@ -2,6 +2,7 @@
   "name": "work-corner",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "A local dashboard of your open PRs and Jira tickets. What's in your corner today?",
   "type": "module",
   "engines": {

@@ -2,75 +2,74 @@
 
 _What's in your corner today?_
 
-A local dashboard of your open GitHub PRs and Jira tickets, and what each one needs from you.
+A local dashboard of your open GitHub PRs and Jira tickets, and what each one needs from you. It
+runs on your machine, refreshes on a timer, and sends your data nowhere but GitHub, Jira and, when
+you ask, Claude.
 
-- **Your corner:** an illustrated room with one sticky note per thing that needs you, a window that
-  follows the time of day, and a monitor that spins while data refreshes. Add `?hour=21` to the URL
-  to preview another time of day.
+![The Work Corner board, showing sample data](docs/screenshots/board.png)
+
+## What it shows
+
+- **Your corner:** an illustrated room with one sticky note per thing that needs you. The window
+  follows the time of day, and the monitor spins while data refreshes.
+- **What next:** on request, Claude reads the board and suggests your next three things.
 - **Needs you:** review requests, requested changes, unanswered feedback, failing checks, tickets
-  that disagree with their PRs, and stale work.
+  that disagree with their PRs, and stale work that warms from amber to red as it ages.
 - **Waiting on others:** PRs in review and tickets in QA, with who has them.
-- **Your work:** tickets grouped by epic, each with its PRs, review state, checks and sandbox link.
+- **Your work:** tickets grouped by epic, each with a progress track and its PRs, review state,
+  checks and sandbox link.
 - **PR hygiene:** PR bodies missing what QA reads, such as a testing section or a sandbox link.
 - **Team:** teammates' open tickets on epics you choose. Optional, and collapsed by default.
-- **What next:** on request, Claude reads the board and suggests your next three things.
 
-It runs on your machine only. Data refreshes on a timer and on demand.
+![The corner in the morning, evening and at night](docs/screenshots/corner-times.png)
 
-## Requirements
+Every check, status name and threshold is a setting, editable on the Settings page or in
+`~/.config/work-corner/config.json`.
 
-- Node 24 or later. Node runs the TypeScript sources directly.
-- The [GitHub CLI](https://cli.github.com), logged in (`gh auth login`).
-- A Jira API token. See below.
-- The `claude` CLI, for What next.
-
-## Setup
+## Try the demo
 
 ```sh
-npm install                 # tsc and Node types, for make typecheck only
-make run                    # serves http://localhost:4477
+make demo    # sample data at http://localhost:4478, nothing to set up
 ```
 
-Open the page and fill in Settings. The settings live in `~/.config/work-corner/config.json`, and
-the page and the file always agree.
+Add `?hour=21` to the URL to see the corner at another time of day.
 
-### Jira token
+## Set it up
 
-1. Go to https://id.atlassian.com/manage-profile/security/api-tokens.
-2. Click **Create API token with scopes**, pick the **Jira** app and the `read:jira-work` scope.
-3. Copy the token, then store it in Keychain from the clipboard:
+You need Node 24 or later, the [GitHub CLI](https://cli.github.com), and a Jira Cloud account.
+What next also needs [Claude Code](https://claude.com/claude-code). Open Claude Code in this repo
+and paste:
 
-   ```sh
-   security add-generic-password -U -a you@example.com -s work-corner-jira -w "$(pbpaste)"
-   ```
-
-   Don't let `security` prompt for it. The prompt silently cuts input at 128 characters, and
-   Atlassian tokens are longer.
-
-4. In Settings, set the Jira site, your email, the Keychain service name and the cloud id. Scoped
-   tokens only work through `api.atlassian.com`, which needs the cloud id. Find it at
-   `https://<site>/_edge/tenant_info`. A classic token works with the cloud id left empty.
-
-Run `make doctor` to check every piece.
-
-### Run at login
-
-```sh
-make install     # launchd agent: starts at login, restarts on exit
-make logs        # follow the server log
-make uninstall
+```text
+Set up Work Corner for me. Read README.md and CLAUDE.md first.
+1. Check that Node 24+ and the gh CLI are installed and that gh is logged in.
+2. Ask me which GitHub repos to watch and for my Jira site and email, then write
+   ~/.config/work-corner/config.json.
+3. Walk me through creating a Jira API token with the read:jira-work scope. Store it in my OS's
+   secret store or my password manager, never in a plain-text file, and set jira.tokenCommand to
+   the command that prints it. If it's a scoped token, also set jira.cloudId.
+4. Run make doctor and fix whatever it reports.
+5. Start the server, then ask whether it should start at login. If so, set that up the usual way
+   for my OS.
 ```
-
-Run `make install` again after moving the repo or switching Node versions, because the agent
-records both paths.
 
 ## Commands
 
 | Command | Does |
 | --- | --- |
-| `make run` | Start the server |
+| `make run` | Start the server on the configured port (4477 by default) |
+| `make demo` | Start it with sample data |
+| `make doctor` | Check the config, logins, Jira token and a full fetch |
 | `make dev` | Start it, restarting on every source change |
-| `make test` | Run the unit tests |
-| `make check` | Typecheck and test |
-| `make doctor` | Check config, logins and a full fetch |
-| `make open` | Open the dashboard |
+| `make check` | Typecheck and run the tests (run `npm install` once first) |
+
+## How it works
+
+A small Node server fetches your PRs with `gh` and your tickets from the Jira REST API, caches the
+result, and serves a plain-JavaScript page. It listens on 127.0.0.1 only and refuses requests from
+other sites. The Jira token comes from the `JIRA_API_TOKEN` environment variable or the token
+command, and Work Corner never writes it to disk. There are no runtime dependencies.
+
+## License
+
+[MIT](LICENSE)
