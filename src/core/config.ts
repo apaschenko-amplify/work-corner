@@ -103,7 +103,7 @@ export interface Field {
   min?: number;
 }
 
-// One entry per setting. The Settings page renders this list, and validation walks it.
+// One entry per setting. The "Settings" page renders this list, and validation walks it.
 
 export const FIELDS: Field[] = [
   { path: 'refreshMinutes', section: 'General', label: 'Refresh every (minutes)', help: 'How often the server fetches fresh data.', type: 'number', min: 1 },
@@ -119,7 +119,7 @@ export const FIELDS: Field[] = [
   { path: 'jira.tokenCommand', section: 'Jira', label: 'Token command', help: 'A shell command that prints your API token, such as a password manager lookup. The JIRA_API_TOKEN environment variable takes precedence.', type: 'string' },
   { path: 'jira.extraJql', section: 'Jira', label: 'Extra JQL', help: 'Optional. Matching tickets are added to your own.', type: 'string' },
 
-  { path: 'team.epics', section: 'Team', label: 'Epics', help: "One epic key per line. Other people's open tickets in these epics fill the Team section. Leave empty to hide it.", type: 'list' },
+  { path: 'team.epics', section: 'Team', label: 'Epics', help: "One epic key per line. Other people's open tickets in these epics fill the \"Team\" section. Leave empty to hide it.", type: 'list' },
 
   { path: 'statuses.inDev', section: 'Statuses', label: 'In development', help: 'Jira statuses that mean work has not reached review.', type: 'list' },
   { path: 'statuses.inReview', section: 'Statuses', label: 'In review', help: 'Jira statuses that mean the PR is in code review.', type: 'list' },

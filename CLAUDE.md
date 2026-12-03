@@ -50,10 +50,10 @@ snapshot and the current config, so a settings change applies without refetching
 
 | file | holds |
 | --- | --- |
-| `core/config.ts` | the Config type, defaults, and `FIELDS`, the one list that drives validation and the Settings page |
+| `core/config.ts` | the Config type, defaults, and `FIELDS`, the one list that drives validation and the "Settings" page |
 | `core/rules.ts` | every flag rule and its tier (needs-you, waiting, hygiene) |
 | `core/model.ts` | Snapshot, PR-to-ticket linking, epic and team grouping |
-| `core/next.ts` | the board-to-text description and the What next prompt |
+| `core/next.ts` | the board-to-text description and the "What next" prompt |
 | `server/collect.ts` | one refresh; each source fails on its own |
 | `server/main.ts` | routes, single-flight refresh and Claude calls, the timer |
 | `server/demo.ts` | the demo snapshot and config |
@@ -79,7 +79,7 @@ snapshot and the current config, so a settings change applies without refetching
 ### Adding a setting
 
 Add it to the `Config` type, `DEFAULT_CONFIG` and `FIELDS` in `core/config.ts`. A test checks
-that every field's default matches its type. The Settings page picks it up with no other change.
+that every field's default matches its type. The "Settings" page picks it up with no other change.
 
 ## Conventions
 

@@ -42,7 +42,7 @@ if (snapshot.errors.some((error) => error.message.includes(' 401'))) {
   }
   const [gateway, site] = config.jira.cloudId ? probes : [undefined, probes[0]];
   if (site?.signedInAs && !gateway?.signedInAs) {
-    console.log('  This is a classic token. Clear the cloud id in Settings so requests go to the site.');
+    console.log('  This is a classic token. Clear the cloud id in "Settings" so requests go to the site.');
   } else if (!site?.signedInAs && !gateway?.signedInAs) {
     console.log('  Jira rejects this token everywhere. Check that the email matches the Atlassian account,');
     console.log('  that the token has not expired or been revoked, and that it was stored whole. Some');

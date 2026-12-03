@@ -23,21 +23,13 @@ you ask, Claude.
 
 ![The corner in the morning, evening and at night](docs/screenshots/corner-times.png)
 
-Every check, status name and threshold is a setting, editable on the Settings page or in
+Every check, status name and threshold is a setting, editable on the "Settings" page or in
 `~/.config/work-corner/config.json`.
-
-## Try the demo
-
-```sh
-make demo    # sample data at http://localhost:4478, nothing to set up
-```
-
-Add `?hour=21` to the URL to see the corner at another time of day.
 
 ## Set it up
 
 You need Node 24 or later, the [GitHub CLI](https://cli.github.com), and a Jira Cloud account.
-What next also needs [Claude Code](https://claude.com/claude-code). Open Claude Code in this repo
+"What next" also needs [Claude Code](https://claude.com/claude-code). Open Claude Code in this repo
 and paste:
 
 ```text
