@@ -773,17 +773,14 @@ code {
   color: var(--warn);
 }
 
-/* Below this width the section links take their own row, in one line that scrolls sideways. */
+/* Below this width the section links take their own row, and wrap rather than hide off the edge. */
 
 @media (max-width: 1200px) {
   .jump {
     order: 3;
     flex-basis: 100%;
-    flex-wrap: nowrap;
     justify-content: flex-start;
     margin: 0 -8px;
-    overflow-x: auto;
-    scrollbar-width: none;
   }
 }
 
@@ -834,5 +831,13 @@ code {
 
   .panel.next h2 {
     flex-wrap: wrap;
+  }
+}
+
+/* On the narrowest phones the logo stands in for the title, so the buttons keep one row. */
+
+@media (max-width: 400px) {
+  header h1 {
+    display: none;
   }
 }
