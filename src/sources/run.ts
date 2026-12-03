@@ -1,7 +1,8 @@
-import { execFile } from 'node:child_process';
+import { exec, execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
+const execAsync = promisify(exec);
 
 interface RunOptions {
   input?: string;
@@ -33,4 +34,11 @@ function runWithInput(command: string, args: string[], input: string, options: R
     });
     child.stdin?.end(input);
   });
+}
+
+// Runs a command line through the system shell, for commands the user writes in their config.
+
+export async function runShell(commandLine: string, timeoutMs = 30_000): Promise<string> {
+  const { stdout } = await execAsync(commandLine, { timeout: timeoutMs, maxBuffer: 1024 * 1024 });
+  return stdout;
 }

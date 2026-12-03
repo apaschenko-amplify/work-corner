@@ -10,7 +10,7 @@ export interface Config {
     site: string;
     cloudId: string;
     email: string;
-    keychainService: string;
+    tokenCommand: string;
     extraJql: string;
   };
   team: {
@@ -56,7 +56,7 @@ export const DEFAULT_CONFIG: Config = {
     site: '',
     cloudId: '',
     email: '',
-    keychainService: 'work-corner-jira',
+    tokenCommand: '',
     extraJql: '',
   },
   team: {
@@ -116,7 +116,7 @@ export const FIELDS: Field[] = [
   { path: 'jira.site', section: 'Jira', label: 'Site', help: 'For example acme.atlassian.net. Used for ticket links.', type: 'string' },
   { path: 'jira.cloudId', section: 'Jira', label: 'Cloud id', help: 'Scoped API tokens call api.atlassian.com with this id.', type: 'string' },
   { path: 'jira.email', section: 'Jira', label: 'Account email', help: 'The email the API token belongs to.', type: 'string' },
-  { path: 'jira.keychainService', section: 'Jira', label: 'Keychain service', help: 'The Keychain item that holds the API token.', type: 'string' },
+  { path: 'jira.tokenCommand', section: 'Jira', label: 'Token command', help: 'A shell command that prints your API token, such as a password manager lookup. The JIRA_API_TOKEN environment variable takes precedence.', type: 'string' },
   { path: 'jira.extraJql', section: 'Jira', label: 'Extra JQL', help: 'Optional. Matching tickets are added to your own.', type: 'string' },
 
   { path: 'team.epics', section: 'Team', label: 'Epics', help: "One epic key per line. Other people's open tickets in these epics fill the Team section. Leave empty to hide it.", type: 'list' },

@@ -1,6 +1,6 @@
 import type { Config } from '../core/config.ts';
 import { missingKeysFromError, normalizeTicket, type RawIssue, TICKET_FIELDS, type Ticket } from '../core/jira.ts';
-import { run } from './run.ts';
+import { runShell } from './run.ts';
 
 export class JiraError extends Error {
   readonly status: number;
@@ -13,16 +13,27 @@ export class JiraError extends Error {
   }
 }
 
+// The token never lives in the config file. It comes from the environment or from a command the
+// user chooses, such as a password manager lookup.
+
 async function readToken(config: Config): Promise<string> {
-  const args = ['find-generic-password', '-s', config.jira.keychainService, '-w'];
-  if (config.jira.email) {
-    args.splice(3, 0, '-a', config.jira.email);
+  const fromEnv = process.env.JIRA_API_TOKEN?.trim();
+  if (fromEnv) {
+    return fromEnv;
   }
+  if (!config.jira.tokenCommand) {
+    throw new Error('No Jira token. Set JIRA_API_TOKEN, or a token command in Settings.');
+  }
+  let token: string;
   try {
-    return (await run('security', args)).trim();
-  } catch {
-    throw new Error(`No Jira token in Keychain under "${config.jira.keychainService}".`);
+    token = (await runShell(config.jira.tokenCommand)).trim();
+  } catch (error) {
+    throw new Error(`The Jira token command failed: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`);
   }
+  if (!token) {
+    throw new Error('The Jira token command printed nothing.');
+  }
+  return token;
 }
 
 // Scoped API tokens only work through the api.atlassian.com gateway. Classic tokens work on either.
@@ -123,8 +134,5 @@ export async function tokenShape(config: Config): Promise<string> {
     parts.push('contains whitespace');
   }
   parts.push(token.startsWith('ATATT') ? 'Atlassian API token format' : 'not the usual ATATT… format');
-  if (token.length === 128) {
-    parts.push("probably cut off, because the security prompt stops at 128 characters");
-  }
   return parts.join(', ');
 }

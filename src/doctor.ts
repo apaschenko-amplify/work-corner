@@ -35,7 +35,7 @@ for (const error of snapshot.errors) {
   report(false, `Fetching from ${error.source}`, error.message);
 }
 if (snapshot.errors.some((error) => error.message.includes(' 401'))) {
-  await check('Jira token in Keychain', () => tokenShape(config));
+  await check('Jira token', () => tokenShape(config));
   const probes = await probeJira(config);
   for (const probe of probes) {
     report(probe.signedInAs !== null, `Jira sign-in at ${probe.base}`, probe.signedInAs ? `as ${probe.signedInAs}` : `${probe.status}`);
@@ -45,10 +45,9 @@ if (snapshot.errors.some((error) => error.message.includes(' 401'))) {
     console.log('  This is a classic token. Clear the cloud id in Settings so requests go to the site.');
   } else if (!site?.signedInAs && !gateway?.signedInAs) {
     console.log('  Jira rejects this token everywhere. Check that the email matches the Atlassian account,');
-    console.log('  that the token has not expired or been revoked, and that it was copied whole.');
+    console.log('  that the token has not expired or been revoked, and that it was stored whole. Some');
+    console.log('  password prompts cut long input short, and Atlassian tokens run to about 192 characters.');
     console.log('  Your organization may also block API tokens.');
-    console.log('  Copy the token, then run this. Prompting for it instead cuts it at 128 characters:');
-    console.log(`  security add-generic-password -U -a ${config.jira.email} -s ${config.jira.keychainService} -w "$(pbpaste)"`);
   }
 }
 report(snapshot.prs.length > 0 || config.github.repos.length === 0, 'Open PRs', `${snapshot.prs.length} found`);
