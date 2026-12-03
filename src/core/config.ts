@@ -64,8 +64,8 @@ export const DEFAULT_CONFIG: Config = {
   },
   statuses: {
     inDev: ['To Do', 'In Progress'],
-    inReview: ['Code Review'],
-    inQa: ['Testing', 'QA'],
+    inReview: ['In Review', 'Code Review'],
+    inQa: ['QA', 'In QA', 'Testing'],
   },
   checks: {
     stale: true,
