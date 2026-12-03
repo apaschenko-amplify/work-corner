@@ -146,6 +146,7 @@ main {
 .columns {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  align-items: start;
   gap: 16px;
 }
 
@@ -380,22 +381,30 @@ legend {
   color: var(--bad);
 }
 
-.team summary {
+.fold > summary {
   cursor: pointer;
   list-style: none;
 }
 
-.team summary::-webkit-details-marker {
+.fold > summary::-webkit-details-marker {
   display: none;
 }
 
-.team summary h2::before {
-  content: "▸";
+.fold > summary > :is(h2, h3)::before {
+  content: "▾";
   color: var(--muted);
 }
 
-.team[open] summary h2::before {
-  content: "▾";
+.fold > summary > h3::before {
+  margin-right: 6px;
+}
+
+.fold:not([open]) > summary > :is(h2, h3)::before {
+  content: "▸";
+}
+
+.fold:not([open]) > summary > :is(h2, h3) {
+  margin-bottom: 0;
 }
 
 .team-epic {

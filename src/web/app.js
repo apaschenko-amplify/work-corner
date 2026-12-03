@@ -113,6 +113,30 @@ function flagText(flag) {
   return flag.heat ? h('span', { class: `age heat-${flag.heat}` }, flag.text) : flag.text;
 }
 
+const FOLDS_KEY = 'work-corner.folds';
+
+// Which sections and epics are open, by id. The board rebuilds on every poll, so the state lives
+// in localStorage rather than the DOM.
+
+function readFolds() {
+  try {
+    return JSON.parse(localStorage.getItem(FOLDS_KEY)) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+// A section or epic that collapses to its heading. Clicking the heading toggles it.
+
+function fold(id, className, heading, body, openByDefault = true) {
+  const details = h('details', { class: `fold ${className}`, open: readFolds()[id] ?? openByDefault },
+    h('summary', {}, heading), body);
+  details.addEventListener('toggle', () => {
+    localStorage.setItem(FOLDS_KEY, JSON.stringify({ ...readFolds(), [id]: details.open }));
+  });
+  return details;
+}
+
 const SECTION_ICONS = { needs: 'note', waiting: 'hourglass', hygiene: 'broom' };
 
 function flagSection(title, flags, emptyText, className, emptyArt = false) {
@@ -120,7 +144,7 @@ function flagSection(title, flags, emptyText, className, emptyArt = false) {
   const empty = emptyArt
     ? h('div', { class: 'empty-art' }, h('img', { src: '/corner-clear.svg', alt: '', width: 120, height: 130 }), h('p', { class: 'muted' }, emptyText))
     : h('p', { class: 'muted' }, emptyText);
-  return h('section', { class: `panel ${className}` },
+  return fold(className, `panel ${className}`,
     h('h2', {}, icon(SECTION_ICONS[className]), title, h('span', { class: 'count' }, rows.length)),
     rows.length === 0
       ? empty
@@ -213,7 +237,8 @@ function groupCard(group, flagsByUrl) {
   const heading = group.epic
     ? h('h3', {}, link(group.epic.url, group.epic.key, { class: 'ref' }), ' ', group.epic.summary)
     : h('h3', {}, 'No epic');
-  return h('section', { class: 'panel group' }, heading, h('ul', { class: 'items' }, group.items.map((item) => itemRow(item, flagsByUrl))));
+  return fold(`epic:${group.epic?.key ?? 'none'}`, 'panel group', heading,
+    h('ul', { class: 'items' }, group.items.map((item) => itemRow(item, flagsByUrl))));
 }
 
 // Renders the little Markdown Claude writes: numbered and bulleted lists, paragraphs, bold, code
@@ -299,7 +324,7 @@ let nextState = { next: null, thinking: false };
 function nextSection() {
   const { next, thinking } = nextState;
   const button = h('button', { type: 'button', disabled: thinking, onclick: askNext }, thinking ? 'Thinking…' : next ? 'Ask again' : 'Suggest what to do next');
-  return h('section', { class: 'panel next' },
+  return fold('next', 'panel next',
     h('h2', {}, icon('bulb'), 'What next', next && h('span', { class: 'muted small' }, `written ${ago(next.at)}`), h('span', { class: 'spacer' }), button),
     next ? h('div', { class: 'md' }, markdown(next.text)) : h('p', { class: 'muted' }, 'Ask Claude to read this board and suggest where to start.'));
 }
@@ -328,16 +353,13 @@ async function loadNext() {
   }
 }
 
-const TEAM_OPEN_KEY = 'work-corner.team-open';
-
 function teamSection(team) {
   if (team.length === 0) {
     return false;
   }
   const count = team.reduce((sum, group) => sum + group.tickets.length, 0);
-  const details = h('details', { class: 'panel team', open: localStorage.getItem(TEAM_OPEN_KEY) === 'true' },
-    h('summary', {}, h('h2', {}, icon('chairs'), 'Team', h('span', { class: 'count' }, count))),
-    team.map((group) => h('div', { class: 'team-epic' },
+  return fold('team', 'panel team', h('h2', {}, icon('chairs'), 'Team', h('span', { class: 'count' }, count)),
+    team.map((group) => fold(`team-epic:${group.epic.key}`, 'team-epic',
       h('h3', {}, link(group.epic.url, group.epic.key, { class: 'ref' }), ' ', group.epic.summary),
       h('ul', { class: 'items' }, group.tickets.map((ticket) =>
         h('li', { class: 'item' }, h('div', { class: 'ticket' },
@@ -347,9 +369,7 @@ function teamSection(team) {
           ticket.assignee
             ? h('span', { class: 'person muted' }, avatar({ name: ticket.assignee, avatarUrl: ticket.assigneeAvatar }), ticket.assignee)
             : h('span', { class: 'pill unassigned' }, 'Unassigned'),
-          h('span', { class: 'muted' }, `updated ${ago(ticket.updatedAt)}`))))))));
-  details.addEventListener('toggle', () => localStorage.setItem(TEAM_OPEN_KEY, String(details.open)));
-  return details;
+          h('span', { class: 'muted' }, `updated ${ago(ticket.updatedAt)}`))))))), false);
 }
 
 // ?hour=21 previews the scene at another time of day.
@@ -399,12 +419,12 @@ function render(data) {
     h('div', { class: 'columns' },
       flagSection('Needs you', tier('needs-you'), 'Your corner is clear. Nothing needs you right now.', 'needs', Boolean(data.fetchedAt)),
       flagSection('Waiting on others', tier('waiting'), 'Nothing is waiting on anyone.', 'waiting')),
-    h('h2', { class: 'section-title' }, icon('tray'), 'Your work'),
-    data.groups.length === 0
-      ? h('div', { class: 'empty-art' },
-        h('img', { src: data.fetchedAt ? '/corner-clear.svg' : '/logo.svg', alt: '', width: 120, height: 130 }),
-        h('p', { class: 'muted' }, data.fetchedAt ? 'No open work found.' : 'Setting up your corner. The first fetch takes a few seconds…'))
-      : data.groups.map((group) => groupCard(group, flagsByUrl)),
+    fold('work', 'work', h('h2', { class: 'section-title' }, icon('tray'), 'Your work'),
+      data.groups.length === 0
+        ? h('div', { class: 'empty-art' },
+          h('img', { src: data.fetchedAt ? '/corner-clear.svg' : '/logo.svg', alt: '', width: 120, height: 130 }),
+          h('p', { class: 'muted' }, data.fetchedAt ? 'No open work found.' : 'Setting up your corner. The first fetch takes a few seconds…'))
+        : data.groups.map((group) => groupCard(group, flagsByUrl))),
     flagSection('PR hygiene', tier('hygiene'), 'Every PR body looks ready for QA.', 'hygiene'),
     teamSection(data.team),
   ].flat().filter(Boolean));
