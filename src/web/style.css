@@ -718,18 +718,21 @@ code {
   margin-top: 10px;
 }
 
+/* Each card takes a light wash of its section's color, so it stands off the hero's gradient. */
+
 .stat {
+  --tone: var(--border);
   display: grid;
   min-width: 120px;
   padding: 8px 14px;
-  border: none;
+  border: 1px solid color-mix(in srgb, var(--tone) 30%, transparent);
+  border-left: 4px solid var(--tone);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--tone) 8%, var(--panel));
+  box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
   text-align: left;
   cursor: pointer;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
-  border-left: 4px solid var(--border);
-  border-radius: 8px;
-  background: var(--panel);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 }
 
 .stat:hover {
@@ -750,27 +753,19 @@ code {
 }
 
 .stat.needs {
-  border-left-color: var(--bad);
-}
-
-.stat.needs .stat-count {
-  color: var(--bad);
+  --tone: var(--bad);
 }
 
 .stat.waiting {
-  border-left-color: var(--accent);
-}
-
-.stat.waiting .stat-count {
-  color: var(--accent);
+  --tone: var(--accent);
 }
 
 .stat.hygiene {
-  border-left-color: var(--warn);
+  --tone: var(--warn);
 }
 
-.stat.hygiene .stat-count {
-  color: var(--warn);
+.stat .stat-count {
+  color: var(--tone);
 }
 
 /* Below this width the section links take their own row, and wrap rather than hide off the edge. */
