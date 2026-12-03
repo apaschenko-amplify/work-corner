@@ -130,8 +130,9 @@ function readFolds() {
 const FOLD_MS = 250;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-// Slides the body between its full height and zero. A closing body stays rendered until the slide
-// ends, so the details closes only then.
+// Slides the body between its full height and zero. The top padding slides too, or the body
+// would stall at the padding's height and then snap shut. A closing body stays rendered until the
+// slide ends, and the last frame holds until the details closes, so the full body never flashes.
 
 function slide(details, body) {
   const opening = !details.open;
@@ -142,15 +143,14 @@ function slide(details, body) {
     details.open = opening;
     return;
   }
-  const full = `${body.scrollHeight}px`;
+  const full = { height: `${body.scrollHeight}px`, paddingTop: getComputedStyle(body).paddingTop, opacity: 1 };
+  const shut = { height: '0px', paddingTop: '0px', opacity: 0 };
   body.style.overflow = 'hidden';
-  const animation = body.animate(
-    { height: opening ? ['0px', full] : [full, '0px'], opacity: opening ? [0, 1] : [1, 0] },
-    { duration: FOLD_MS, easing: 'ease-in-out' },
-  );
+  const animation = body.animate(opening ? [shut, full] : [full, shut], { duration: FOLD_MS, easing: 'ease-in-out', fill: 'forwards' });
   animation.onfinish = () => {
-    body.style.overflow = '';
     details.open = opening;
+    animation.cancel();
+    body.style.overflow = '';
   };
 }
 
