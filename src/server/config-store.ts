@@ -3,9 +3,10 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import { type Config, type ParsedConfig, parseConfig } from '../core/config.ts';
+import { DEMO, DEMO_DIR } from './demo.ts';
 
 export const CONFIG_PATH = process.env.WORK_CORNER_CONFIG
-  ?? join(homedir(), '.config', 'work-corner', 'config.json');
+  ?? (DEMO ? join(DEMO_DIR, 'config.json') : join(homedir(), '.config', 'work-corner', 'config.json'));
 
 export async function loadConfig(path = CONFIG_PATH): Promise<ParsedConfig> {
   let text: string;

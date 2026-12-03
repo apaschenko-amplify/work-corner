@@ -3,8 +3,9 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 import type { Snapshot } from '../core/model.ts';
+import { DEMO, DEMO_DIR } from './demo.ts';
 
-export const CACHE_DIR = process.env.WORK_CORNER_CACHE ?? join(homedir(), '.cache', 'work-corner');
+export const CACHE_DIR = process.env.WORK_CORNER_CACHE ?? (DEMO ? DEMO_DIR : join(homedir(), '.cache', 'work-corner'));
 
 const SNAPSHOT_PATH = join(CACHE_DIR, 'snapshot.json');
 

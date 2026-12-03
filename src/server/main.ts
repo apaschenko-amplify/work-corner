@@ -6,9 +6,10 @@ import { FIELDS, parseConfig } from '../core/config.ts';
 import { nextPrompt } from '../core/next.ts';
 import type { Snapshot } from '../core/model.ts';
 import { askClaude } from '../sources/claude.ts';
-import { loadNext, loadSnapshot, saveNext, saveSnapshot } from './cache.ts';
+import { CACHE_DIR, loadNext, loadSnapshot, saveNext, saveSnapshot } from './cache.ts';
 import { collect } from './collect.ts';
 import { CONFIG_PATH, loadConfig, saveConfig } from './config-store.ts';
+import { DEMO, demoSnapshot, seedDemo, withoutAvatars } from './demo.ts';
 
 const WEB_DIR = new URL('../web/', import.meta.url);
 
@@ -24,6 +25,10 @@ const STATIC_FILES: Record<string, { file: string; type: string }> = {
   '/icons.svg': { file: 'icons.svg', type: 'image/svg+xml' },
 };
 
+if (DEMO) {
+  await seedDemo(CONFIG_PATH, CACHE_DIR);
+}
+
 let snapshot: Snapshot | null = await loadSnapshot();
 let refreshing: Promise<void> | null = null;
 let timer: NodeJS.Timeout | undefined;
@@ -35,7 +40,7 @@ function refresh(): Promise<void> {
   refreshing ??= (async () => {
     try {
       const { config } = await loadConfig();
-      snapshot = await collect(config);
+      snapshot = DEMO ? demoSnapshot(new Date()) : await collect(config);
       await saveSnapshot(snapshot);
     } finally {
       refreshing = null;
@@ -57,7 +62,8 @@ function logError(error: unknown): void {
 
 async function currentBoard() {
   const { config, errors } = await loadConfig();
-  return { ...buildBoard(snapshot, config, errors, new Date()), refreshing: refreshing !== null };
+  const board = { ...buildBoard(snapshot, config, errors, new Date()), refreshing: refreshing !== null };
+  return DEMO ? withoutAvatars(board) : board;
 }
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
@@ -176,6 +182,6 @@ const server = createServer((req, res) => {
 });
 
 server.listen(startConfig.port, '127.0.0.1', () => {
-  console.log(`Work Corner is running at http://localhost:${startConfig.port}`);
+  console.log(`Work Corner${DEMO ? ' demo' : ''} is running at http://localhost:${startConfig.port}`);
 });
 void refresh().catch(logError);
