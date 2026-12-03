@@ -80,6 +80,9 @@ test('short titles drop tags, commit type and ticket key, and keep tags as pills
 test("a ticket's stage follows the configured statuses, then the Jira category", () => {
   const stage = (status: string, statusCategory: 'new' | 'indeterminate' | 'done' = 'indeterminate') =>
     ticketStage(makeTicket({ status, statusCategory }), config);
-  assert.deepEqual([stage('In Progress'), stage('Code Review'), stage('Testing'), stage('Closed', 'done')], [0, 1, 2, 3]);
+  assert.deepEqual(
+    [stage('In Progress'), stage('Code Review'), stage('Testing'), stage('Ready for Merge'), stage('Closed', 'done')],
+    [0, 1, 2, 3, 4],
+  );
   assert.deepEqual([stage('Backlog', 'new'), stage('Blocked')], [0, 1]);
 });

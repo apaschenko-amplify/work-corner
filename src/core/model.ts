@@ -55,7 +55,9 @@ export interface WorkItem {
 
 // Where a ticket is on its way to done: 0 in development, 1 in review, 2 in QA, 3 done.
 
-export type Stage = 0 | 1 | 2 | 3;
+// Dev, Review, QA, ready to merge, done.
+
+export type Stage = 0 | 1 | 2 | 3 | 4;
 
 export interface EpicRef {
   key: string;
@@ -134,11 +136,11 @@ export function toPrView(pr: PullRequest, config: Config): PrView {
 
 export function statusRank(ticket: Ticket | null, config: Config): number {
   if (!ticket) {
-    return 4;
+    return 5;
   }
-  const lists = [config.statuses.inDev, config.statuses.inReview, config.statuses.inQa];
-  const index = lists.findIndex((list) => list.includes(ticket.status));
-  return index === -1 ? 3 : index;
+  const { inDev, inReview, inQa, readyToMerge } = config.statuses;
+  const index = [inDev, inReview, inQa, readyToMerge].findIndex((list) => list.includes(ticket.status));
+  return index === -1 ? 4 : index;
 }
 
 // Configured statuses decide the stage. A status the config doesn't list falls back on Jira's
@@ -146,6 +148,9 @@ export function statusRank(ticket: Ticket | null, config: Config): number {
 
 export function ticketStage(ticket: Ticket, config: Config): Stage {
   if (ticket.statusCategory === 'done') {
+    return 4;
+  }
+  if (config.statuses.readyToMerge.includes(ticket.status)) {
     return 3;
   }
   if (config.statuses.inQa.includes(ticket.status)) {

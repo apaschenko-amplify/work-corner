@@ -20,6 +20,7 @@ export interface Config {
     inDev: string[];
     inReview: string[];
     inQa: string[];
+    readyToMerge: string[];
   };
   checks: {
     stale: boolean;
@@ -66,6 +67,7 @@ export const DEFAULT_CONFIG: Config = {
     inDev: ['To Do', 'In Progress'],
     inReview: ['In Review', 'Code Review'],
     inQa: ['QA', 'In QA', 'Testing'],
+    readyToMerge: ['Ready for Merge', 'Ready to Merge'],
   },
   checks: {
     stale: true,
@@ -124,6 +126,7 @@ export const FIELDS: Field[] = [
   { path: 'statuses.inDev', section: 'Statuses', label: 'In development', help: 'Jira statuses that mean work has not reached review.', type: 'list' },
   { path: 'statuses.inReview', section: 'Statuses', label: 'In review', help: 'Jira statuses that mean the PR is in code review.', type: 'list' },
   { path: 'statuses.inQa', section: 'Statuses', label: 'In QA', help: 'Jira statuses that mean the ticket is waiting on QA.', type: 'list' },
+  { path: 'statuses.readyToMerge', section: 'Statuses', label: 'Ready to merge', help: 'Jira statuses that mean QA passed and the PR can merge.', type: 'list' },
 
   { path: 'checks.stale', section: 'Checks', label: 'Stale work', help: 'Flag PRs and tickets with no recent updates.', type: 'boolean' },
   { path: 'checks.ticketPrMismatch', section: 'Checks', label: 'Ticket and PR disagree', help: 'Flag a ticket still in development whose PR is approved.', type: 'boolean' },

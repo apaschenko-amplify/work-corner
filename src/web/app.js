@@ -176,17 +176,20 @@ function prChip(pr, flagsByUrl) {
     markers([pr.url], flagsByUrl));
 }
 
-const STAGES = ['Dev', 'Review', 'QA', 'Done'];
+const STAGES = ['Dev', 'Review', 'QA', 'Ready to merge', 'Done'];
+const STOPS = [0, 1, 2, 4];
 
 // Four stops from development to done, labeled with the ticket's own status. Passed stops are
-// filled and the current one is ringed. The track sits at the row's right edge, so tracks line up.
+// filled and the current one is ringed. A ticket ready to merge has passed QA but not reached done,
+// so the last rail fills and no stop is ringed. The track sits at the row's right edge, so tracks
+// line up.
 
 function stageTrack(stage, status) {
   return h('span', { class: 'track', title: `${status} (${STAGES[stage]} stage)` },
     h('span', { class: 'track-label' }, status),
-    STAGES.map((name, index) => [
-      index > 0 && h('span', { class: `rail${index <= stage ? ' passed' : ''}` }),
-      h('span', { class: `stop${index < stage ? ' passed' : ''}${index === stage ? ' current' : ''}${stage === 3 ? ' done' : ''}`, title: name }),
+    STOPS.map((stop, index) => [
+      index > 0 && h('span', { class: `rail${STOPS[index - 1] < stage ? ' passed' : ''}` }),
+      h('span', { class: `stop${stop < stage ? ' passed' : ''}${stop === stage ? ' current' : ''}${stage === 4 ? ' done' : ''}`, title: STAGES[stop] }),
     ]));
 }
 
