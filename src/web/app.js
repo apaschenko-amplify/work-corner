@@ -488,7 +488,11 @@ function jumpTo(id) {
     return;
   }
   target.open = true;
-  target.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'start' });
+
+  // The sticky header's height changes with the window, so the offset is measured on each jump.
+
+  const top = target.getBoundingClientRect().top + scrollY - document.querySelector('header').offsetHeight - 12;
+  scrollTo({ top, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
   target.classList.remove('flash');
   void target.offsetWidth;
   target.classList.add('flash');

@@ -50,8 +50,9 @@ a:hover {
 header {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 16px;
+  gap: 8px 16px;
   position: sticky;
   top: 0;
   z-index: 10;
@@ -98,6 +99,11 @@ header h1 a {
   font-style: italic;
 }
 
+#updated {
+  white-space: nowrap;
+}
+
+
 nav {
   display: flex;
   align-items: center;
@@ -112,6 +118,8 @@ nav {
 }
 
 .jump-link {
+  flex: none;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -147,12 +155,6 @@ nav {
 .jump-link.hygiene .jump-count.some {
   background: var(--warn);
   color: #fff;
-}
-
-/* Jumps land below the sticky header. */
-
-.fold {
-  scroll-margin-top: 100px;
 }
 
 .fold.flash {
@@ -219,7 +221,7 @@ main {
 
 .columns {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
   align-items: start;
   gap: 16px;
 }
@@ -769,4 +771,68 @@ code {
 
 .stat.hygiene .stat-count {
   color: var(--warn);
+}
+
+/* Below this width the section links take their own row, in one line that scrolls sideways. */
+
+@media (max-width: 1200px) {
+  .jump {
+    order: 3;
+    flex-basis: 100%;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    margin: 0 -8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+
+@media (max-width: 640px) {
+  header {
+    padding: 10px 14px;
+  }
+
+  .tagline,
+  #updated {
+    display: none;
+  }
+
+  .logo img {
+    width: 36px;
+    height: 39px;
+  }
+
+  header h1 {
+    font-size: 17px;
+  }
+
+  main {
+    padding: 14px 10px 40px;
+  }
+
+  .hero {
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 12px 14px;
+    text-align: center;
+  }
+
+  .hero-text {
+    width: 100%;
+  }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .stat {
+    min-width: 0;
+    padding: 6px 10px;
+  }
+
+  .panel.next h2 {
+    flex-wrap: wrap;
+  }
 }
