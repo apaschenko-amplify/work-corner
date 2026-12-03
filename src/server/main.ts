@@ -65,6 +65,17 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body));
 }
 
+const { config: startConfig } = await loadConfig();
+const HOSTS = new Set([`localhost:${startConfig.port}`, `127.0.0.1:${startConfig.port}`]);
+
+// A DNS rebinding attack points another site's name at 127.0.0.1, so its pages could read the board
+// and change settings, including the commands the server runs. Such requests carry that site's
+// name in the Host header.
+
+function isLocalHost(req: IncomingMessage): boolean {
+  return HOSTS.has(req.headers.host ?? '');
+}
+
 // Any web page can send requests to localhost, so writes must come from this app's own pages.
 
 function isSameOrigin(req: IncomingMessage): boolean {
@@ -131,6 +142,10 @@ const routes: Record<string, Handler> = {
 };
 
 const server = createServer((req, res) => {
+  if (!isLocalHost(req)) {
+    res.writeHead(421).end('Open Work Corner at localhost.');
+    return;
+  }
   const path = new URL(req.url ?? '/', 'http://localhost').pathname;
   const handler = routes[`${req.method} ${path}`];
   if (handler) {
@@ -160,8 +175,7 @@ const server = createServer((req, res) => {
     });
 });
 
-const { config } = await loadConfig();
-server.listen(config.port, '127.0.0.1', () => {
-  console.log(`Work Corner is running at http://localhost:${config.port}`);
+server.listen(startConfig.port, '127.0.0.1', () => {
+  console.log(`Work Corner is running at http://localhost:${startConfig.port}`);
 });
 void refresh().catch(logError);
