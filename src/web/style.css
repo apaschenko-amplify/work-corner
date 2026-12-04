@@ -536,7 +536,16 @@ legend {
 .todo-add {
   display: flex;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 6px;
+}
+
+.todos {
+  margin-bottom: 4px;
+  padding-bottom: 10px;
+}
+
+.todos:has(+ .flags) {
+  border-bottom: 1px solid var(--border);
 }
 
 .todo-add input {
@@ -548,10 +557,6 @@ legend {
   background: var(--bg);
   color: var(--text);
   font: inherit;
-}
-
-.todos-list + .flags {
-  border-top: 1px solid var(--border);
 }
 
 .todos-list li {
@@ -599,9 +604,15 @@ legend {
 }
 
 .todo-clear {
-  margin-top: 8px;
-  padding: 3px 10px;
+  flex: none;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
   font-size: 12px;
+}
+
+.todo-clear:hover {
+  color: var(--text);
 }
 
 .panel.next {

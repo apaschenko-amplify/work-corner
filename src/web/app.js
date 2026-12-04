@@ -274,12 +274,12 @@ function needsSection(flags, fetched) {
     h('h2', {}, icon('note'), 'Needs you', h('span', { class: 'count' }, total)),
     [
       reasonFilter(counts),
-      todos.length > 0 && h('ul', { class: 'todos-list' }, todos.map(todoRow)),
+      showTodos && h('div', { class: 'todos' },
+        todos.length > 0 && h('ul', { class: 'todos-list' }, todos.map(todoRow)),
+        todoForm(done.length),
+        todoState.error && h('p', { class: 'error' }, todoState.error)),
       rows.length > 0 && flagList(rows),
       total === 0 && emptyNote(emptyText, fetched),
-      todoForm(),
-      todoState.error && h('p', { class: 'error' }, todoState.error),
-      showTodos && done.length > 0 && h('button', { type: 'button', class: 'todo-clear', onclick: () => changeTodo({ type: 'clear-done' }) }, `Clear ${done.length} done`),
     ]);
 }
 
@@ -490,7 +490,7 @@ function todoRow(todo) {
 
 // Open to-dos run oldest first. Done ones sink below them, newest first, until you clear them.
 
-function todoForm() {
+function todoForm(doneCount) {
   return h('form', { class: 'todo-add', onsubmit: (event) => {
     event.preventDefault();
     changeTodo({ type: 'add', text: todoState.draft });
@@ -500,7 +500,8 @@ function todoForm() {
     placeholder: 'Add a to-do',
     oninput: (event) => { todoState.draft = event.target.value; },
   }),
-  h('button', { type: 'submit' }, 'Add'));
+  h('button', { type: 'submit' }, 'Add'),
+  doneCount > 0 && h('button', { type: 'button', class: 'todo-clear', onclick: () => changeTodo({ type: 'clear-done' }) }, `Clear ${doneCount} done`));
 }
 
 let nextState = { next: null, thinking: false };
