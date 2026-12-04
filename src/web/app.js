@@ -506,6 +506,35 @@ function finishEdit(save) {
   }
 }
 
+// Links in a to-do show short, like the rest of the board: a ticket as its key, a PR as "repo #n",
+// anything else without its scheme. Board items get their titles on hover. Editing shows the full
+// text.
+
+function shortUrl(url) {
+  const ticket = url.match(/\/browse\/([A-Z][A-Z0-9]+-\d+)\/?$/);
+  if (ticket) {
+    return ticket[1];
+  }
+  const pr = url.match(/^https?:\/\/github\.com\/[^/]+\/([^/]+)\/(?:pull|issues)\/(\d+)\/?(?:[?#].*)?$/);
+  return pr ? `${pr[1]} #${pr[2]}` : url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+}
+
+function todoLinks(text) {
+  const titles = new Map([...refIndex().values()].map((ref) => [ref.url, ref.title]));
+  const nodes = [];
+  let last = 0;
+  for (const match of text.matchAll(/https?:\/\/[^\s<>"]+?(?=[.,;:!?)\]]*(?:\s|$))/g)) {
+    const url = match[0];
+    nodes.push(text.slice(last, match.index), link(url, shortUrl(url), {
+      class: 'ref', draggable: 'false', title: titles.get(url.replace(/[?#].*$/, '').replace(/\/$/, '')) ?? url,
+      onclick: (event) => event.stopPropagation(),
+    }));
+    last = match.index + url.length;
+  }
+  nodes.push(text.slice(last));
+  return nodes;
+}
+
 function todoText(todo) {
   if (todoState.editing?.id === todo.id) {
     return h('input', {
@@ -521,8 +550,8 @@ function todoText(todo) {
     });
   }
   return todo.done
-    ? h('span', { class: 'todo-text' }, todo.text)
-    : h('span', { class: 'todo-text editable', title: 'Click to edit', onclick: () => startEdit(todo) }, todo.text);
+    ? h('span', { class: 'todo-text' }, todoLinks(todo.text))
+    : h('span', { class: 'todo-text editable', title: 'Click to edit', onclick: () => startEdit(todo) }, todoLinks(todo.text));
 }
 
 // Open to-dos reorder by dragging, or by Alt+Up and Alt+Down on the handle. The new order shows at
