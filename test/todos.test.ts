@@ -37,6 +37,16 @@ test('editing replaces the text with the same tidying and limits', () => {
   assert.equal(parseTodoAction({ type: 'edit', id: 'a' }), null);
 });
 
+test('reordering follows the listed ids and keeps unlisted to-dos after them', () => {
+  const make = (id: string): Todo => ({ id, text: id, done: false, createdAt: now.toISOString(), doneAt: null });
+  const list = ['a', 'b', 'c', 'd'].map(make);
+  const order = (ids: string[]) => todos(applyTodoAction(list, { type: 'reorder', ids }, now, newId)).map((todo) => todo.id);
+  assert.deepEqual(order(['c', 'a', 'b', 'd']), ['c', 'a', 'b', 'd']);
+  assert.deepEqual(order(['b', 'a', 'gone']), ['b', 'a', 'c', 'd']);
+  assert.deepEqual(parseTodoAction({ type: 'reorder', ids: ['a', 'b'] }), { type: 'reorder', ids: ['a', 'b'] });
+  assert.equal(parseTodoAction({ type: 'reorder', ids: ['a', 1] }), null);
+});
+
 test('unknown actions and damaged entries are ignored', () => {
   assert.equal(parseTodoAction({ type: 'rename', id: 'x' }), null);
   assert.equal(parseTodoAction({ type: 'toggle' }), null);

@@ -525,8 +525,91 @@ function todoText(todo) {
     : h('span', { class: 'todo-text editable', title: 'Click to edit', onclick: () => startEdit(todo) }, todo.text);
 }
 
+// Open to-dos reorder by dragging, or by Alt+Up and Alt+Down on the handle. The new order shows at
+// once and saves in the background. A poll that lands mid-drag waits, so the row under the pointer
+// stays put.
+
+let dragging = null;
+
+function openIds() {
+  return todoState.todos.filter((todo) => !todo.done).map((todo) => todo.id);
+}
+
+function moveTodo(id, targetIndex) {
+  const ids = openIds().filter((other) => other !== id);
+  ids.splice(Math.max(0, Math.min(targetIndex, ids.length)), 0, id);
+  const rank = new Map(ids.map((other, index) => [other, index]));
+  todoState = {
+    ...todoState,
+    todos: [...todoState.todos.filter((todo) => rank.has(todo.id)).sort((a, b) => rank.get(a.id) - rank.get(b.id)),
+      ...todoState.todos.filter((todo) => !rank.has(todo.id))],
+  };
+  render(latest);
+  changeTodo({ type: 'reorder', ids });
+}
+
+function dropSide(event, row) {
+  const box = row.getBoundingClientRect();
+  return event.clientY < box.top + box.height / 2 ? 'before' : 'after';
+}
+
+function clearDropMarks() {
+  document.querySelectorAll('.todo.drop-before, .todo.drop-after').forEach((row) => row.classList.remove('drop-before', 'drop-after'));
+}
+
+function dragHandlers(todo) {
+  return {
+    ondragstart: (event) => {
+      dragging = todo.id;
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', todo.text);
+      event.currentTarget.classList.add('dragging');
+    },
+    ondragover: (event) => {
+      if (!dragging || dragging === todo.id) {
+        return;
+      }
+      event.preventDefault();
+      clearDropMarks();
+      event.currentTarget.classList.add(`drop-${dropSide(event, event.currentTarget)}`);
+    },
+    ondrop: (event) => {
+      event.preventDefault();
+      if (!dragging || dragging === todo.id) {
+        return;
+      }
+      const ids = openIds().filter((id) => id !== dragging);
+      const index = ids.indexOf(todo.id) + (dropSide(event, event.currentTarget) === 'after' ? 1 : 0);
+      const id = dragging;
+      dragging = null;
+      moveTodo(id, index);
+    },
+    ondragend: () => {
+      dragging = null;
+      clearDropMarks();
+      render(latest);
+    },
+  };
+}
+
+function moveHandle(todo) {
+  const index = openIds().indexOf(todo.id);
+  return h('button', {
+    type: 'button', id: `todo-move-${todo.id}`, class: 'todo-handle', title: 'Drag to reorder, or Alt+Up and Alt+Down',
+    'aria-label': `Move "${todo.text}". Alt+Up and Alt+Down reorder it.`,
+    onkeydown: (event) => {
+      if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+        event.preventDefault();
+        moveTodo(todo.id, index + (event.key === 'ArrowUp' ? -1 : 1));
+      }
+    },
+  }, '⠿');
+}
+
 function todoRow(todo) {
-  return h('li', { class: `todo${todo.done ? ' done' : ''}` },
+  const movable = !todo.done && todoState.editing?.id !== todo.id;
+  return h('li', { class: `todo${todo.done ? ' done' : ''}`, draggable: movable ? 'true' : false, ...(movable ? dragHandlers(todo) : {}) },
+    todo.done ? h('span', { class: 'todo-handle placeholder', 'aria-hidden': 'true' }) : moveHandle(todo),
     h('input', { type: 'checkbox', checked: todo.done, 'aria-label': `Done: ${todo.text}`, onchange: () => changeTodo({ type: 'toggle', id: todo.id }) }),
     todoText(todo),
     h('span', { class: 'muted small' }, todo.done ? `done ${ago(todo.doneAt)}` : `added ${ago(todo.createdAt)}`),
@@ -679,8 +762,13 @@ function render(data) {
 
   // The board is rebuilt from scratch, so typing in the to-do box would lose focus without this.
 
-  const focused = ['todo-input', 'todo-edit'].includes(document.activeElement?.id)
-    ? { id: document.activeElement.id, at: document.activeElement.selectionStart }
+  if (dragging) {
+    latest = data;
+    return;
+  }
+  const active = document.activeElement;
+  const focused = active?.id && /^todo-(input|edit|move-)/.test(active.id)
+    ? { id: active.id, at: active.selectionStart ?? null }
     : null;
   rendering = true;
 
@@ -707,7 +795,9 @@ function render(data) {
   const input = focused && document.getElementById(focused.id);
   if (input) {
     input.focus();
-    input.setSelectionRange(focused.at, focused.at);
+    if (focused.at !== null) {
+      input.setSelectionRange(focused.at, focused.at);
+    }
   }
   renderJumpBar(data, tier);
 

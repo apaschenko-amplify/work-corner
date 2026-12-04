@@ -607,6 +607,40 @@ legend {
   font: inherit;
 }
 
+.todo-handle {
+  flex: none;
+  width: 18px;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+  cursor: grab;
+  opacity: 0.35;
+}
+
+.todo-handle.placeholder {
+  cursor: default;
+}
+
+.todo:hover .todo-handle:not(.placeholder),
+.todo-handle:focus-visible {
+  opacity: 1;
+}
+
+.todo.dragging {
+  opacity: 0.4;
+}
+
+.todo.drop-before {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.todo.drop-after {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
 .todo.done .todo-text {
   color: var(--muted);
   text-decoration: line-through;

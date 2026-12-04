@@ -13,6 +13,7 @@ export type TodoAction =
   | { type: 'edit'; id: string; text: string }
   | { type: 'toggle'; id: string }
   | { type: 'remove'; id: string }
+  | { type: 'reorder'; ids: string[] }
   | { type: 'clear-done' };
 
 export const MAX_TODO_LENGTH = 300;
@@ -45,6 +46,10 @@ export function parseTodoAction(raw: unknown): TodoAction | null {
       return typeof action.id === 'string' ? { type: action.type, id: action.id } : null;
     case 'clear-done':
       return { type: 'clear-done' };
+    case 'reorder':
+      return Array.isArray(action.ids) && action.ids.every((id) => typeof id === 'string')
+        ? { type: 'reorder', ids: action.ids as string[] }
+        : null;
     default:
       return null;
   }
@@ -89,5 +94,14 @@ export function applyTodoAction(todos: Todo[], action: TodoAction, now: Date, ne
       return { todos: todos.filter((todo) => todo.id !== action.id) };
     case 'clear-done':
       return { todos: todos.filter((todo) => !todo.done) };
+
+    // The listed to-dos take the listed order. Any the list leaves out keep their order after them,
+    // so a stale list from another tab can't drop a to-do.
+
+    case 'reorder': {
+      const rank = new Map(action.ids.map((id, index) => [id, index]));
+      const listed = todos.filter((todo) => rank.has(todo.id)).sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
+      return { todos: [...listed, ...todos.filter((todo) => !rank.has(todo.id))] };
+    }
   }
 }
