@@ -4,12 +4,14 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { buildBoard } from '../core/board.ts';
 import { FIELDS, parseConfig } from '../core/config.ts';
 import { nextPrompt } from '../core/next.ts';
+import { applyTodoAction, parseTodoAction, type Todo } from '../core/todos.ts';
 import type { Snapshot } from '../core/model.ts';
 import { askClaude } from '../sources/claude.ts';
 import { CACHE_DIR, loadNext, loadSnapshot, saveNext, saveSnapshot } from './cache.ts';
 import { collect } from './collect.ts';
 import { CONFIG_PATH, loadConfig, saveConfig } from './config-store.ts';
 import { DEMO, demoSnapshot, seedDemo, withoutAvatars } from './demo.ts';
+import { loadTodos, saveTodos } from './todo-store.ts';
 
 const WEB_DIR = new URL('../web/', import.meta.url);
 
@@ -97,6 +99,26 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 
+// Changes run one at a time, so two quick clicks can't both read the file and lose one change.
+
+let todoChanges: Promise<unknown> = Promise.resolve();
+
+function changeTodos(action: unknown): Promise<{ todos: Todo[] } | { error: string }> {
+  const change = todoChanges.then(async () => {
+    const parsed = parseTodoAction(action);
+    if (!parsed) {
+      return { error: 'Unknown to-do change.' };
+    }
+    const result = applyTodoAction(await loadTodos(), parsed, new Date(), () => crypto.randomUUID());
+    if ('todos' in result) {
+      await saveTodos(result.todos);
+    }
+    return result;
+  });
+  todoChanges = change.catch(() => undefined);
+  return change;
+}
+
 type Handler = (req: IncomingMessage, res: ServerResponse) => Promise<void>;
 
 const routes: Record<string, Handler> = {
@@ -118,7 +140,8 @@ const routes: Record<string, Handler> = {
     thinking ??= (async () => {
       try {
         const { config } = await loadConfig();
-        const text = await askClaude(config, nextPrompt(await currentBoard(), new Date(), config.claude.notes));
+        const prompt = nextPrompt(await currentBoard(), new Date(), config.claude.notes, await loadTodos());
+        const text = await askClaude(config, prompt);
         await saveNext({ at: new Date().toISOString(), text });
       } finally {
         thinking = null;
@@ -126,6 +149,13 @@ const routes: Record<string, Handler> = {
     })();
     await thinking;
     sendJson(res, 200, { next: await loadNext(), thinking: false });
+  },
+  'GET /api/todos': async (_req, res) => {
+    sendJson(res, 200, { todos: await loadTodos() });
+  },
+  'POST /api/todos': async (req, res) => {
+    const result = await changeTodos(await readBody(req));
+    sendJson(res, 'error' in result ? 400 : 200, result);
   },
   'GET /api/config': async (_req, res) => {
     const { config, errors } = await loadConfig();

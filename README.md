@@ -16,6 +16,8 @@ you ask, Claude.
 - **Needs you:** review requests, requested changes, unanswered feedback, failing checks, tickets
   that disagree with their PRs, and stale work that warms from amber to red as it ages.
 - **Waiting on others:** PRs in review and tickets in QA, with who has them.
+- **To do:** your own to-dos, like "complete my self-evaluation", checked off on the board. They're
+  saved in `~/.config/work-corner/todos.json`, and "What next" weighs them with the rest.
 - **Your work:** tickets grouped by epic, each with a progress track and its PRs, review state,
   checks and sandbox link.
 - **PR hygiene:** PR bodies missing what QA reads, such as a testing section or a sandbox link.

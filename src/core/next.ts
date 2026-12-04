@@ -1,10 +1,19 @@
 import type { Board } from './board.ts';
+import type { Todo } from './todos.ts';
 
 // Packs the board into short lines, which costs fewer tokens than JSON and reads the same.
 
-export function describeBoard(board: Board): string {
+export function describeBoard(board: Board, todos: Todo[] = []): string {
   const lines: string[] = [];
   const flags = (tier: string) => board.flags.filter((flag) => flag.tier === tier);
+  const open = todos.filter((todo) => !todo.done);
+  if (open.length > 0) {
+    lines.push('## My own to-dos');
+    for (const todo of open) {
+      lines.push(`- ${todo.text} (added ${todo.createdAt.slice(0, 10)})`);
+    }
+    lines.push('');
+  }
 
   lines.push('## Needs me');
   for (const flag of flags('needs-you')) {
@@ -50,20 +59,20 @@ export function describeBoard(board: Board): string {
   return lines.join('\n');
 }
 
-export function nextPrompt(board: Board, today: Date, notes: string): string {
+export function nextPrompt(board: Board, today: Date, notes: string, todos: Todo[] = []): string {
   const notesSection = notes ? `\nThe engineer's own notes, which override the guidance above:\n${notes}\n` : '';
   return `You help a software engineer decide what to work on next. Today is ${today.toDateString()}.
 
-Below is their dashboard: what needs them, what waits on others, their tickets with linked PRs, PR
-hygiene problems, and teammates' tickets on the same epics.
+Below is their dashboard: their own to-dos, what needs them, what waits on others, their tickets with
+linked PRs, PR hygiene problems, and teammates' tickets on the same epics.
 
 Recommend the three things to do next, most important first. Weigh unblocking other people
 (review requests, QA, feedback) above starting new work, and failing checks on PRs in review above
 drafts. Items marked [DNM] or "do not merge" are proofs of concept, so their failing checks matter
 less. Group small chores, such as hygiene fixes, into one item.
 
-Write a Markdown numbered list. Start each item with the PR number or ticket key, then say what to
-do and why in one or two plain sentences. No preamble and no closing summary.
+Write a Markdown numbered list. Start each item with the PR number, ticket key or to-do, then say
+what to do and why in one or two plain sentences. No preamble and no closing summary.
 ${notesSection}
-${describeBoard(board)}`;
+${describeBoard(board, todos)}`;
 }

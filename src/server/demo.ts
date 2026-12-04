@@ -3,13 +3,14 @@
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import type { Board } from '../core/board.ts';
 import { type Config, DEFAULT_CONFIG } from '../core/config.ts';
 import type { Activity, Check, PullRequest } from '../core/github.ts';
 import type { Ticket } from '../core/jira.ts';
 import type { Snapshot } from '../core/model.ts';
+import type { Todo } from '../core/todos.ts';
 
 export const DEMO = process.env.WORK_CORNER_DEMO === '1';
 export const DEMO_DIR = join(tmpdir(), 'work-corner-demo');
@@ -150,8 +151,19 @@ export function withoutAvatars(board: Board): Board {
   return JSON.parse(JSON.stringify(board, (key, value: unknown) => (key === 'avatarUrl' ? null : value))) as Board;
 }
 
+function demoTodos(now: Date): Todo[] {
+  const todo = (id: string, text: string, days: number, done = false): Todo =>
+    ({ id, text, done, createdAt: ago(now, days), doneAt: done ? ago(now, 0, 2) : null });
+  return [
+    todo('demo-1', 'Complete my self-evaluation', 3),
+    todo('demo-2', 'Book the team retro room', 1),
+    todo('demo-3', 'Reply to the on-call handover email', 2, true),
+  ];
+}
+
 export async function seedDemo(configPath: string, cacheDir: string): Promise<void> {
   await mkdir(cacheDir, { recursive: true });
   await writeFile(configPath, `${JSON.stringify(DEMO_CONFIG, null, 2)}\n`);
   await writeFile(join(cacheDir, 'next.json'), JSON.stringify({ at: new Date().toISOString(), text: NEXT_TEXT }));
+  await writeFile(join(dirname(configPath), 'todos.json'), JSON.stringify(demoTodos(new Date())));
 }

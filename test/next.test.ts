@@ -21,3 +21,11 @@ test('notes are added only when set', () => {
   assert.doesNotMatch(nextPrompt(board, now, ''), /own notes/);
   assert.match(nextPrompt(board, now, 'Never merge X.'), /own notes, which override the guidance above:\nNever merge X\./);
 });
+
+test('open to-dos lead the description, and done ones are left out', () => {
+  const todo = (text: string, done: boolean) => ({ id: text, text, done, createdAt: '2026-12-01T09:00:00Z', doneAt: null });
+  const text = describeBoard(board, [todo('Complete my self-evaluation', false), todo('Old chore', true)]);
+  assert.match(text, /^## My own to-dos\n- Complete my self-evaluation \(added 2026-12-01\)\n\n## Needs me/);
+  assert.doesNotMatch(text, /Old chore/);
+  assert.doesNotMatch(describeBoard(board), /to-dos/);
+});

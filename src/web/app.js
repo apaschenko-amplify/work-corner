@@ -413,6 +413,71 @@ function markdown(text) {
   return blocks;
 }
 
+// Your own to-dos live on the server, next to the config. The draft lives here, so a poll's
+// re-render doesn't wipe what you're typing.
+
+let todoState = { todos: [], draft: '', error: '' };
+
+async function changeTodo(action) {
+  try {
+    const response = await fetch('/api/todos', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(action),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error ?? response.statusText);
+    }
+    todoState = { ...todoState, todos: data.todos, error: '', draft: action.type === 'add' ? '' : todoState.draft };
+  } catch (error) {
+    todoState = { ...todoState, error: error.message };
+  }
+  render(latest);
+}
+
+async function loadTodos() {
+  const response = await fetch('/api/todos');
+  todoState = { ...todoState, todos: (await response.json()).todos };
+  if (latest) {
+    render(latest);
+  }
+}
+
+function todoRow(todo) {
+  return h('li', { class: `todo${todo.done ? ' done' : ''}` },
+    h('label', {},
+      h('input', { type: 'checkbox', checked: todo.done, onchange: () => changeTodo({ type: 'toggle', id: todo.id }) }),
+      h('span', { class: 'todo-text' }, todo.text)),
+    h('span', { class: 'muted small' }, todo.done ? `done ${ago(todo.doneAt)}` : `added ${ago(todo.createdAt)}`),
+    h('button', { type: 'button', class: 'todo-remove', title: 'Remove', 'aria-label': `Remove "${todo.text}"`, onclick: () => changeTodo({ type: 'remove', id: todo.id }) }, '×'));
+}
+
+// Open to-dos run oldest first. Done ones sink below, newest first, until you clear them.
+
+function todoSection() {
+  const open = todoState.todos.filter((todo) => !todo.done);
+  const done = todoState.todos.filter((todo) => todo.done).sort((a, b) => b.doneAt.localeCompare(a.doneAt));
+  const form = h('form', { class: 'todo-add', onsubmit: (event) => {
+    event.preventDefault();
+    changeTodo({ type: 'add', text: todoState.draft });
+  } },
+  h('input', {
+    id: 'todo-input', type: 'text', maxlength: 300, value: todoState.draft, 'aria-label': 'New to-do',
+    placeholder: 'Add a to-do, like "Complete my self-evaluation"',
+    oninput: (event) => { todoState.draft = event.target.value; },
+  }),
+  h('button', { type: 'submit' }, 'Add'));
+  return fold('todos', 'panel todos',
+    h('h2', {}, icon('checklist'), 'To do', h('span', { class: 'count' }, open.length)),
+    [
+      form,
+      todoState.error && h('p', { class: 'error' }, todoState.error),
+      todoState.todos.length > 0 && h('ul', { class: 'todos-list' }, [...open, ...done].map(todoRow)),
+      done.length > 0 && h('button', { type: 'button', class: 'todo-clear', onclick: () => changeTodo({ type: 'clear-done' }) }, `Clear ${done.length} done`),
+    ]);
+}
+
 let nextState = { next: null, thinking: false };
 
 function nextSection() {
@@ -508,6 +573,7 @@ function renderJumpBar(data, tier) {
     ['next', 'What next', null],
     ['needs', 'Needs you', groupFlags(visibleNeeds(tier('needs-you'))).length],
     ['waiting', 'Waiting', groupFlags(tier('waiting')).length],
+    ['todos', 'To do', todoState.todos.filter((todo) => !todo.done).length],
     ['work', 'Your work', workCount],
     ['hygiene', 'PR hygiene', groupFlags(tier('hygiene')).length],
     data.team.length > 0 && ['team', 'Team', teamCount],
@@ -541,6 +607,10 @@ function render(data) {
   }
   const tier = (name) => data.flags.filter((flag) => flag.tier === name);
 
+  // The board is rebuilt from scratch, so typing in the to-do box would lose focus without this.
+
+  const typing = document.activeElement?.id === 'todo-input' ? document.activeElement.selectionStart : null;
+
   // replaceChildren neither flattens arrays nor skips false, so the list is cleaned first.
 
   board.replaceChildren(...[
@@ -550,7 +620,9 @@ function render(data) {
     nextSection(),
     h('div', { class: 'columns' },
       needsSection(tier('needs-you'), Boolean(data.fetchedAt)),
-      flagSection('Waiting on others', tier('waiting'), 'Nothing is waiting on anyone.', 'waiting')),
+      h('div', { class: 'stack' },
+        flagSection('Waiting on others', tier('waiting'), 'Nothing is waiting on anyone.', 'waiting'),
+        todoSection())),
     fold('work', 'work', h('h2', { class: 'section-title' }, icon('tray'), 'Your work'),
       data.groups.length === 0
         ? h('div', { class: 'empty-art' },
@@ -560,6 +632,11 @@ function render(data) {
     flagSection('PR hygiene', tier('hygiene'), 'Every PR body looks ready for QA.', 'hygiene'),
     teamSection(data.team),
   ].flat().filter(Boolean));
+  if (typing !== null) {
+    const input = document.getElementById('todo-input');
+    input.focus();
+    input.setSelectionRange(typing, typing);
+  }
   renderJumpBar(data, tier);
   renderStatus();
 }
@@ -607,3 +684,4 @@ refreshButton.addEventListener('click', async () => {
 setInterval(renderStatus, 30_000);
 load();
 loadNext();
+loadTodos();
