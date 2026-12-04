@@ -174,6 +174,7 @@ function fold(id, className, heading, body, openByDefault = true) {
 }
 
 const REASONS = {
+  todo: 'To-dos',
   'review-request': 'Review requests',
   'changes-requested': 'Changes requested',
   'new-feedback': 'New feedback',
@@ -198,11 +199,11 @@ function toggleReason(rule) {
   render(latest);
 }
 
-// One chip per reason that has flags, or that is hidden. Clicking a chip hides or shows its flags.
+// One chip per reason that has items, or that is hidden. Clicking a chip hides or shows its items.
 
-function reasonFilter(flags) {
+function reasonFilter(counts) {
   const hidden = hiddenReasons();
-  const rules = Object.keys(REASONS).filter((rule) => hidden.has(rule) || flags.some((flag) => flag.rule === rule));
+  const rules = Object.keys(REASONS).filter((rule) => hidden.has(rule) || counts[rule] > 0);
   if (rules.length < 2 && hidden.size === 0) {
     return false;
   }
@@ -213,7 +214,7 @@ function reasonFilter(flags) {
       'aria-pressed': String(!hidden.has(rule)),
       title: hidden.has(rule) ? 'Hidden. Click to show.' : 'Click to hide.',
       onclick: () => toggleReason(rule),
-    }, REASONS[rule], h('span', { class: 'reason-count' }, groupFlags(flags.filter((flag) => flag.rule === rule)).length))));
+    }, REASONS[rule], h('span', { class: 'reason-count' }, counts[rule] ?? 0))));
 }
 
 function visibleNeeds(flags) {
@@ -223,29 +224,63 @@ function visibleNeeds(flags) {
 
 const SECTION_ICONS = { needs: 'note', waiting: 'hourglass', hygiene: 'broom' };
 
-function flagSection(title, flags, emptyText, className, emptyArt = false, filter = false) {
-  const rows = groupFlags(flags);
-  const empty = emptyArt
-    ? h('div', { class: 'empty-art' }, h('img', { src: '/corner-clear.svg', alt: '', width: 120, height: 130 }), h('p', { class: 'muted' }, emptyText))
-    : h('p', { class: 'muted' }, emptyText);
-  return fold(className, `panel ${className}`,
-    h('h2', {}, icon(SECTION_ICONS[className]), title, h('span', { class: 'count' }, rows.length)),
-    [filter, rows.length === 0
-      ? empty
-      : h('ul', { class: 'flags' }, rows.map((row) =>
-        h('li', {},
-          h('div', { class: 'head' }, link(row.url, row.label, { class: 'ref', title: row.title }), titleLine(row.short, row.title), avatars(row.people)),
-          h('div', { class: 'texts' }, row.flags.map((flag, index) => [index > 0 && ' · ', flagText(flag)])))))]);
+function flagList(rows) {
+  return h('ul', { class: 'flags' }, rows.map((row) =>
+    h('li', {},
+      h('div', { class: 'head' }, link(row.url, row.label, { class: 'ref', title: row.title }), titleLine(row.short, row.title), avatars(row.people)),
+      h('div', { class: 'texts' }, row.flags.map((flag, index) => [index > 0 && ' · ', flagText(flag)])))));
 }
 
-// Hidden reasons drop out of the section, the hero count and the scene's sticky notes.
+function emptyNote(text, art) {
+  return art
+    ? h('div', { class: 'empty-art' }, h('img', { src: '/corner-clear.svg', alt: '', width: 120, height: 130 }), h('p', { class: 'muted' }, text))
+    : h('p', { class: 'muted' }, text);
+}
+
+function flagSection(title, flags, emptyText, className) {
+  const rows = groupFlags(flags);
+  return fold(className, `panel ${className}`,
+    h('h2', {}, icon(SECTION_ICONS[className]), title, h('span', { class: 'count' }, rows.length)),
+    rows.length === 0 ? emptyNote(emptyText, false) : flagList(rows));
+}
+
+// Open to-dos count as things that need you, like any flag.
+
+function openTodos() {
+  return hiddenReasons().has('todo') ? [] : todoState.todos.filter((todo) => !todo.done);
+}
+
+function needsCount(flags) {
+  return groupFlags(visibleNeeds(flags)).length + openTodos().length;
+}
+
+// Your to-dos lead, then the flags. Hidden reasons drop out of the section, the hero count and the
+// scene's sticky notes.
 
 function needsSection(flags, fetched) {
-  const visible = visibleNeeds(flags);
-  const emptyText = visible.length < flags.length
-    ? 'Nothing else needs you. Your filters hide the rest.'
-    : 'Your corner is clear. Nothing needs you right now.';
-  return flagSection('Needs you', visible, emptyText, 'needs', fetched, reasonFilter(flags));
+  const rows = groupFlags(visibleNeeds(flags));
+  const showTodos = !hiddenReasons().has('todo');
+  const open = todoState.todos.filter((todo) => !todo.done);
+  const done = todoState.todos.filter((todo) => todo.done).sort((a, b) => b.doneAt.localeCompare(a.doneAt));
+  const counts = { todo: open.length };
+  for (const rule of Object.keys(REASONS).filter((key) => key !== 'todo')) {
+    counts[rule] = groupFlags(flags.filter((flag) => flag.rule === rule)).length;
+  }
+  const total = rows.length + (showTodos ? open.length : 0);
+  const filtered = hiddenReasons().size > 0 && Object.entries(counts).some(([rule, count]) => count > 0 && hiddenReasons().has(rule));
+  const emptyText = filtered ? 'Nothing else needs you. Your filters hide the rest.' : 'Your corner is clear. Nothing needs you right now.';
+  const todos = showTodos ? [...open, ...done] : [];
+  return fold('needs', 'panel needs',
+    h('h2', {}, icon('note'), 'Needs you', h('span', { class: 'count' }, total)),
+    [
+      reasonFilter(counts),
+      todos.length > 0 && h('ul', { class: 'todos-list' }, todos.map(todoRow)),
+      rows.length > 0 && flagList(rows),
+      total === 0 && emptyNote(emptyText, fetched),
+      todoForm(),
+      todoState.error && h('p', { class: 'error' }, todoState.error),
+      showTodos && done.length > 0 && h('button', { type: 'button', class: 'todo-clear', onclick: () => changeTodo({ type: 'clear-done' }) }, `Clear ${done.length} done`),
+    ]);
 }
 
 function reviewState(pr) {
@@ -453,12 +488,10 @@ function todoRow(todo) {
     h('button', { type: 'button', class: 'todo-remove', title: 'Remove', 'aria-label': `Remove "${todo.text}"`, onclick: () => changeTodo({ type: 'remove', id: todo.id }) }, '×'));
 }
 
-// Open to-dos run oldest first. Done ones sink below, newest first, until you clear them.
+// Open to-dos run oldest first. Done ones sink below them, newest first, until you clear them.
 
-function todoSection() {
-  const open = todoState.todos.filter((todo) => !todo.done);
-  const done = todoState.todos.filter((todo) => todo.done).sort((a, b) => b.doneAt.localeCompare(a.doneAt));
-  const form = h('form', { class: 'todo-add', onsubmit: (event) => {
+function todoForm() {
+  return h('form', { class: 'todo-add', onsubmit: (event) => {
     event.preventDefault();
     changeTodo({ type: 'add', text: todoState.draft });
   } },
@@ -468,14 +501,6 @@ function todoSection() {
     oninput: (event) => { todoState.draft = event.target.value; },
   }),
   h('button', { type: 'submit' }, 'Add'));
-  return fold('todos', 'panel todos',
-    h('h2', {}, icon('checklist'), 'To do', h('span', { class: 'count' }, open.length)),
-    [
-      form,
-      todoState.error && h('p', { class: 'error' }, todoState.error),
-      todoState.todos.length > 0 && h('ul', { class: 'todos-list' }, [...open, ...done].map(todoRow)),
-      done.length > 0 && h('button', { type: 'button', class: 'todo-clear', onclick: () => changeTodo({ type: 'clear-done' }) }, `Clear ${done.length} done`),
-    ]);
 }
 
 let nextState = { next: null, thinking: false };
@@ -571,9 +596,8 @@ function renderJumpBar(data, tier) {
   const teamCount = data.team.reduce((sum, group) => sum + group.tickets.length, 0);
   const links = [
     ['next', 'What next', null],
-    ['needs', 'Needs you', groupFlags(visibleNeeds(tier('needs-you'))).length],
+    ['needs', 'Needs you', needsCount(tier('needs-you'))],
     ['waiting', 'Waiting', groupFlags(tier('waiting')).length],
-    ['todos', 'To do', todoState.todos.filter((todo) => !todo.done).length],
     ['work', 'Your work', workCount],
     ['hygiene', 'PR hygiene', groupFlags(tier('hygiene')).length],
     data.team.length > 0 && ['team', 'Team', teamCount],
@@ -584,7 +608,7 @@ function renderJumpBar(data, tier) {
 }
 
 function hero(data, tier) {
-  const needs = groupFlags(visibleNeeds(tier('needs-you'))).length;
+  const needs = needsCount(tier('needs-you'));
   const waiting = groupFlags(tier('waiting')).length;
   const hygiene = groupFlags(tier('hygiene')).length;
   const hour = currentHour();
@@ -621,7 +645,6 @@ function render(data) {
     h('div', { class: 'columns' },
       needsSection(tier('needs-you'), Boolean(data.fetchedAt)),
       flagSection('Waiting on others', tier('waiting'), 'Nothing is waiting on anyone.', 'waiting')),
-    todoSection(),
     fold('work', 'work', h('h2', { class: 'section-title' }, icon('tray'), 'Your work'),
       data.groups.length === 0
         ? h('div', { class: 'empty-art' },
