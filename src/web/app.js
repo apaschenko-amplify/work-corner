@@ -700,7 +700,7 @@ function render(data) {
           h('img', { src: data.fetchedAt ? '/corner-clear.svg' : '/logo.svg', alt: '', width: 120, height: 130 }),
           h('p', { class: 'muted' }, data.fetchedAt ? 'No open work found.' : 'Setting up your corner. The first fetch takes a few seconds…'))
         : data.groups.map((group) => groupCard(group, flagsByUrl))),
-    flagSection('PR hygiene', tier('hygiene'), 'Every PR body looks ready for QA.', 'hygiene'),
+    flagSection('PR hygiene', tier('hygiene'), 'Every PR body has what it needs.', 'hygiene'),
     teamSection(data.team),
   ].flat().filter(Boolean));
   rendering = false;

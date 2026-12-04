@@ -19,7 +19,8 @@ you ask, Claude.
 - **Waiting on others:** PRs in review and tickets in QA, with who has them.
 - **Your work:** tickets grouped by epic, each with a progress track and its PRs, review state,
   checks and sandbox link.
-- **PR hygiene:** PR bodies missing what QA reads, such as a testing section or a sandbox link.
+- **PR hygiene:** PR bodies missing what reviewers and QA need, such as a testing section, a sandbox
+  link or a pitch link.
 - **Team:** teammates' open tickets on epics you choose. Optional, and collapsed by default.
 
 ![The corner in the morning, evening and at night](docs/screenshots/corner-times.png)
