@@ -28,6 +28,15 @@ test('toggling marks a to-do done and back, and clearing drops only done ones', 
   assert.deepEqual(todos(applyTodoAction(done, { type: 'remove', id: list[1]!.id }, now, newId)).map((todo) => todo.text), ['A']);
 });
 
+test('editing replaces the text with the same tidying and limits', () => {
+  const list = todos(applyTodoAction([], { type: 'add', text: 'Draft' }, now, newId));
+  const edited = todos(applyTodoAction(list, { type: 'edit', id: list[0]!.id, text: ' Complete  my self-evaluation ' }, now, newId));
+  assert.deepEqual(edited.map((todo) => [todo.id, todo.text, todo.createdAt]), [[list[0]!.id, 'Complete my self-evaluation', now.toISOString()]]);
+  assert.deepEqual(applyTodoAction(list, { type: 'edit', id: list[0]!.id, text: ' ' }, now, newId), { error: 'A to-do needs some text.' });
+  assert.deepEqual(parseTodoAction({ type: 'edit', id: 'a', text: 'B' }), { type: 'edit', id: 'a', text: 'B' });
+  assert.equal(parseTodoAction({ type: 'edit', id: 'a' }), null);
+});
+
 test('unknown actions and damaged entries are ignored', () => {
   assert.equal(parseTodoAction({ type: 'rename', id: 'x' }), null);
   assert.equal(parseTodoAction({ type: 'toggle' }), null);

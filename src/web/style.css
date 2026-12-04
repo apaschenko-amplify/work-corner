@@ -571,18 +571,40 @@ legend {
   border-top: none;
 }
 
-.todos-list label {
-  display: flex;
-  flex: 1;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
+.todos-list input[type="checkbox"] {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--bad);
   cursor: pointer;
 }
 
-.todos-list input[type="checkbox"] {
-  flex: none;
-  accent-color: var(--bad);
+.todo-text {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+
+.todo-text.editable {
+  cursor: text;
+}
+
+.todo-text.editable:hover {
+  border-color: var(--border);
+}
+
+.todo-edit {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
 }
 
 .todo.done .todo-text {

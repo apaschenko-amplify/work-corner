@@ -10,6 +10,7 @@ export interface Todo {
 
 export type TodoAction =
   | { type: 'add'; text: string }
+  | { type: 'edit'; id: string; text: string }
   | { type: 'toggle'; id: string }
   | { type: 'remove'; id: string }
   | { type: 'clear-done' };
@@ -37,6 +38,8 @@ export function parseTodoAction(raw: unknown): TodoAction | null {
   switch (action.type) {
     case 'add':
       return typeof action.text === 'string' ? { type: 'add', text: action.text } : null;
+    case 'edit':
+      return typeof action.id === 'string' && typeof action.text === 'string' ? { type: 'edit', id: action.id, text: action.text } : null;
     case 'toggle':
     case 'remove':
       return typeof action.id === 'string' ? { type: action.type, id: action.id } : null;
@@ -49,17 +52,32 @@ export function parseTodoAction(raw: unknown): TodoAction | null {
 
 export type TodoResult = { todos: Todo[] } | { error: string };
 
+function cleanText(raw: string): { text: string } | { error: string } {
+  const text = raw.trim().replace(/\s+/g, ' ');
+  if (!text) {
+    return { error: 'A to-do needs some text.' };
+  }
+  if (text.length > MAX_TODO_LENGTH) {
+    return { error: `Keep a to-do under ${MAX_TODO_LENGTH} characters.` };
+  }
+  return { text };
+}
+
 export function applyTodoAction(todos: Todo[], action: TodoAction, now: Date, newId: () => string): TodoResult {
   switch (action.type) {
     case 'add': {
-      const text = action.text.trim().replace(/\s+/g, ' ');
-      if (!text) {
-        return { error: 'A to-do needs some text.' };
+      const cleaned = cleanText(action.text);
+      if ('error' in cleaned) {
+        return cleaned;
       }
-      if (text.length > MAX_TODO_LENGTH) {
-        return { error: `Keep a to-do under ${MAX_TODO_LENGTH} characters.` };
+      return { todos: [...todos, { id: newId(), text: cleaned.text, done: false, createdAt: now.toISOString(), doneAt: null }] };
+    }
+    case 'edit': {
+      const cleaned = cleanText(action.text);
+      if ('error' in cleaned) {
+        return cleaned;
       }
-      return { todos: [...todos, { id: newId(), text, done: false, createdAt: now.toISOString(), doneAt: null }] };
+      return { todos: todos.map((todo) => (todo.id === action.id ? { ...todo, text: cleaned.text } : todo)) };
     }
     case 'toggle':
       return {

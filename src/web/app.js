@@ -451,7 +451,7 @@ function markdown(text) {
 // Your own to-dos live on the server, next to the config. The draft lives here, so a poll's
 // re-render doesn't wipe what you're typing.
 
-let todoState = { todos: [], draft: '', error: '' };
+let todoState = { todos: [], draft: '', error: '', editing: null };
 
 async function changeTodo(action) {
   try {
@@ -479,11 +479,56 @@ async function loadTodos() {
   }
 }
 
+// Clicking an open to-do's text edits it in place. Enter or leaving the box saves, and Escape
+// cancels. A board rebuild removes the box, and that must not count as leaving it.
+
+let rendering = false;
+
+function startEdit(todo) {
+  todoState = { ...todoState, editing: { id: todo.id, text: todo.text } };
+  render(latest);
+  const input = document.getElementById('todo-edit');
+  input?.focus();
+  input?.select();
+}
+
+function finishEdit(save) {
+  const { editing } = todoState;
+  if (!editing || rendering) {
+    return;
+  }
+  todoState = { ...todoState, editing: null };
+  const original = todoState.todos.find((todo) => todo.id === editing.id);
+  if (save && editing.text.trim() && editing.text.trim() !== original?.text) {
+    changeTodo({ type: 'edit', id: editing.id, text: editing.text });
+  } else {
+    render(latest);
+  }
+}
+
+function todoText(todo) {
+  if (todoState.editing?.id === todo.id) {
+    return h('input', {
+      id: 'todo-edit', type: 'text', class: 'todo-edit', maxlength: 300, value: todoState.editing.text, 'aria-label': 'Edit to-do',
+      oninput: (event) => { todoState.editing.text = event.target.value; },
+      onkeydown: (event) => {
+        if (event.key === 'Enter' || event.key === 'Escape') {
+          event.preventDefault();
+          finishEdit(event.key === 'Enter');
+        }
+      },
+      onblur: () => finishEdit(true),
+    });
+  }
+  return todo.done
+    ? h('span', { class: 'todo-text' }, todo.text)
+    : h('span', { class: 'todo-text editable', title: 'Click to edit', onclick: () => startEdit(todo) }, todo.text);
+}
+
 function todoRow(todo) {
   return h('li', { class: `todo${todo.done ? ' done' : ''}` },
-    h('label', {},
-      h('input', { type: 'checkbox', checked: todo.done, onchange: () => changeTodo({ type: 'toggle', id: todo.id }) }),
-      h('span', { class: 'todo-text' }, todo.text)),
+    h('input', { type: 'checkbox', checked: todo.done, 'aria-label': `Done: ${todo.text}`, onchange: () => changeTodo({ type: 'toggle', id: todo.id }) }),
+    todoText(todo),
     h('span', { class: 'muted small' }, todo.done ? `done ${ago(todo.doneAt)}` : `added ${ago(todo.createdAt)}`),
     h('button', { type: 'button', class: 'todo-remove', title: 'Remove', 'aria-label': `Remove "${todo.text}"`, onclick: () => changeTodo({ type: 'remove', id: todo.id }) }, '×'));
 }
@@ -634,7 +679,10 @@ function render(data) {
 
   // The board is rebuilt from scratch, so typing in the to-do box would lose focus without this.
 
-  const typing = document.activeElement?.id === 'todo-input' ? document.activeElement.selectionStart : null;
+  const focused = ['todo-input', 'todo-edit'].includes(document.activeElement?.id)
+    ? { id: document.activeElement.id, at: document.activeElement.selectionStart }
+    : null;
+  rendering = true;
 
   // replaceChildren neither flattens arrays nor skips false, so the list is cleaned first.
 
@@ -655,10 +703,11 @@ function render(data) {
     flagSection('PR hygiene', tier('hygiene'), 'Every PR body looks ready for QA.', 'hygiene'),
     teamSection(data.team),
   ].flat().filter(Boolean));
-  if (typing !== null) {
-    const input = document.getElementById('todo-input');
+  rendering = false;
+  const input = focused && document.getElementById(focused.id);
+  if (input) {
     input.focus();
-    input.setSelectionRange(typing, typing);
+    input.setSelectionRange(focused.at, focused.at);
   }
   renderJumpBar(data, tier);
   renderStatus();
