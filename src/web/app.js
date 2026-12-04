@@ -710,6 +710,11 @@ function render(data) {
     input.setSelectionRange(focused.at, focused.at);
   }
   renderJumpBar(data, tier);
+
+  // Like an inbox, the tab title shows how many things need you.
+
+  const needs = needsCount(tier('needs-you'));
+  document.title = needs > 0 ? `Work Corner (${needs})` : 'Work Corner';
   renderStatus();
 }
 
