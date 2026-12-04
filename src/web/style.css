@@ -533,14 +533,6 @@ legend {
   color: var(--warn);
 }
 
-/* The right column stacks "Waiting on others" over "To do", filling the space beside "Needs you". */
-
-.stack {
-  display: grid;
-  align-content: start;
-  min-width: 0;
-}
-
 .panel.todos {
   border-top: 3px solid #8a5fbf;
 }

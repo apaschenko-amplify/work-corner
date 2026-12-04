@@ -464,7 +464,7 @@ function todoSection() {
   } },
   h('input', {
     id: 'todo-input', type: 'text', maxlength: 300, value: todoState.draft, 'aria-label': 'New to-do',
-    placeholder: 'Add a to-do, like "Complete my self-evaluation"',
+    placeholder: 'Add a to-do',
     oninput: (event) => { todoState.draft = event.target.value; },
   }),
   h('button', { type: 'submit' }, 'Add'));
@@ -620,9 +620,8 @@ function render(data) {
     nextSection(),
     h('div', { class: 'columns' },
       needsSection(tier('needs-you'), Boolean(data.fetchedAt)),
-      h('div', { class: 'stack' },
-        flagSection('Waiting on others', tier('waiting'), 'Nothing is waiting on anyone.', 'waiting'),
-        todoSection())),
+      flagSection('Waiting on others', tier('waiting'), 'Nothing is waiting on anyone.', 'waiting')),
+    todoSection(),
     fold('work', 'work', h('h2', { class: 'section-title' }, icon('tray'), 'Your work'),
       data.groups.length === 0
         ? h('div', { class: 'empty-art' },
