@@ -409,22 +409,28 @@ function linkRefs(text) {
   return nodes;
 }
 
-function inline(text) {
+// Plain stretches go through `plain`, which links references. Links get `linkAttrs`.
+
+function inline(text, plain = linkRefs, linkAttrs = {}) {
   const nodes = [];
-  const pattern = /\*\*([^*]+)\*\*|`([^`]+)`|\[([^\]]+)\]\((https?:[^)\s]+)\)/g;
+  const pattern = /\*\*([^*]+)\*\*|`([^`]+)`|\[([^\]]+)\]\((https?:[^)\s]+)\)|~~([^~]+)~~|(?<![*\w])\*([^*\s][^*]*)\*(?![*\w])/g;
   let last = 0;
   for (const match of text.matchAll(pattern)) {
-    nodes.push(linkRefs(text.slice(last, match.index)));
+    nodes.push(plain(text.slice(last, match.index)));
     if (match[1]) {
-      nodes.push(h('strong', {}, linkRefs(match[1])));
+      nodes.push(h('strong', {}, plain(match[1])));
     } else if (match[2]) {
       nodes.push(h('code', {}, match[2]));
+    } else if (match[3]) {
+      nodes.push(link(match[4], match[3], linkAttrs));
+    } else if (match[5]) {
+      nodes.push(h('s', {}, plain(match[5])));
     } else {
-      nodes.push(link(match[4], match[3]));
+      nodes.push(h('em', {}, plain(match[6])));
     }
     last = match.index + match[0].length;
   }
-  nodes.push(linkRefs(text.slice(last)));
+  nodes.push(plain(text.slice(last)));
   return nodes;
 }
 
@@ -506,9 +512,13 @@ function finishEdit(save) {
   }
 }
 
-// Links in a to-do show short, like the rest of the board: a ticket as its key, a PR as "repo #n",
-// anything else without its scheme. Board items get their titles on hover. Editing shows the full
-// text.
+// To-dos render inline Markdown. Bare links show short, like the rest of the board: a ticket as its
+// key, a PR as "repo #n", anything else without its scheme. Board items get their titles on hover.
+// Editing shows the full text.
+
+// Links open without starting an edit or a row drag.
+
+const TODO_LINK = { draggable: 'false', onclick: (event) => event.stopPropagation() };
 
 function shortUrl(url) {
   const ticket = url.match(/\/browse\/([A-Z][A-Z0-9]+-\d+)\/?$/);
@@ -526,8 +536,7 @@ function todoLinks(text) {
   for (const match of text.matchAll(/https?:\/\/[^\s<>"]+?(?=[.,;:!?)\]]*(?:\s|$))/g)) {
     const url = match[0];
     nodes.push(text.slice(last, match.index), link(url, shortUrl(url), {
-      class: 'ref', draggable: 'false', title: titles.get(url.replace(/[?#].*$/, '').replace(/\/$/, '')) ?? url,
-      onclick: (event) => event.stopPropagation(),
+      ...TODO_LINK, class: 'ref', title: titles.get(url.replace(/[?#].*$/, '').replace(/\/$/, '')) ?? url,
     }));
     last = match.index + url.length;
   }
@@ -550,8 +559,8 @@ function todoText(todo) {
     });
   }
   return todo.done
-    ? h('span', { class: 'todo-text' }, todoLinks(todo.text))
-    : h('span', { class: 'todo-text editable', title: 'Click to edit', onclick: () => startEdit(todo) }, todoLinks(todo.text));
+    ? h('span', { class: 'todo-text' }, inline(todo.text, todoLinks, TODO_LINK))
+    : h('span', { class: 'todo-text editable', title: 'Click to edit', onclick: () => startEdit(todo) }, inline(todo.text, todoLinks, TODO_LINK));
 }
 
 // Open to-dos reorder by dragging, or by Alt+Up and Alt+Down on the handle. The new order shows at

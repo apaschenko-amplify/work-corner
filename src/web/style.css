@@ -583,6 +583,7 @@ legend {
 .todo-text {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
   padding: 2px 4px;
   border: 1px solid transparent;
   border-radius: 4px;
@@ -702,7 +703,7 @@ code {
   border-radius: 4px;
   background: var(--pill);
   font-family: ui-monospace, Menlo, monospace;
-  font-size: 12px;
+  font-size: 0.86em;
 }
 
 .track {
