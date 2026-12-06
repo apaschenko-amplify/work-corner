@@ -796,7 +796,11 @@ function render(data) {
   for (const flag of data.flags) {
     flagsByUrl.set(flag.url, [...(flagsByUrl.get(flag.url) ?? []), flag]);
   }
-  const tier = (name) => data.flags.filter((flag) => flag.tier === name);
+
+  // A PR waiting on reviewers shows under "Waiting" unless a visible "Needs you" row already lists it.
+
+  const shownNeeds = new Set(visibleNeeds(data.flags.filter((flag) => flag.tier === 'needs-you')).map((flag) => flag.url));
+  const tier = (name) => data.flags.filter((flag) => flag.tier === name && !(name === 'waiting' && shownNeeds.has(flag.url)));
 
   // The board is rebuilt from scratch, so typing in the to-do box would lose focus without this.
 

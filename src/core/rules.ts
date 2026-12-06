@@ -143,7 +143,10 @@ function prFlags(pr: PullRequest, tickets: Map<string, Ticket>, snapshot: Snapsh
     flag('stale', 'needs-you', `No updates for ${staleDays} working days`, { heat: staleHeat(staleDays, config.staleWorkdays) });
   }
 
-  if (!pr.isDraft && pr.reviewDecision === 'REVIEW_REQUIRED' && flags.length === 0) {
+  // Every PR awaiting review gets this row, even with other flags. The page and the prompt drop it
+  // when the PR already shows under "Needs you", so a hidden reason doesn't hide the PR.
+
+  if (!pr.isDraft && pr.reviewDecision === 'REVIEW_REQUIRED') {
     const who = pr.reviewRequests.length > 0 ? ` with ${pr.reviewRequests.join(', ')}` : '';
     flag('in-review', 'waiting', `In review${who}, open ${formatAge(pr.createdAt, now)}`, { people: pr.reviewRequests.map(githubPerson) });
   }

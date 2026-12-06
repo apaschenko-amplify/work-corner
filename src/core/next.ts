@@ -5,7 +5,8 @@ import type { Todo } from './todos.ts';
 
 export function describeBoard(board: Board, todos: Todo[] = []): string {
   const lines: string[] = [];
-  const flags = (tier: string) => board.flags.filter((flag) => flag.tier === tier);
+  const needUrls = new Set(board.flags.filter((flag) => flag.tier === 'needs-you').map((flag) => flag.url));
+  const flags = (tier: string) => board.flags.filter((flag) => flag.tier === tier && !(tier === 'waiting' && needUrls.has(flag.url)));
   const open = todos.filter((todo) => !todo.done);
   if (open.length > 0) {
     lines.push('## My own to-dos');

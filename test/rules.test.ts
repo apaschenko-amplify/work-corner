@@ -66,6 +66,11 @@ test('failing checks and requested changes need me, and the PR is not listed as 
   assert.equal(flags[1]!.text, 'Failing: Test');
 });
 
+test('a failing PR in review also gets its waiting row', () => {
+  const pr = makePr({ body: goodBody, reviewRequests: ['rev'], checks: [{ name: 'Test', state: 'failure', url: '' }] });
+  assert.deepEqual(rules(makeSnapshot({ prs: [pr] })), ['#1 ci-failing', '#1 in-review']);
+});
+
 test('an approved PR on a ticket still in development is a mismatch', () => {
   const snapshot = makeSnapshot({
     myTickets: [makeTicket({ status: 'In Progress' })],

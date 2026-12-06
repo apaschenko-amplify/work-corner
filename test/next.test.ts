@@ -29,3 +29,11 @@ test('open to-dos lead the description, and done ones are left out', () => {
   assert.doesNotMatch(text, /Old chore/);
   assert.doesNotMatch(describeBoard(board), /to-dos/);
 });
+
+test('a PR that needs me is not also listed as waiting', () => {
+  const failing = buildBoard(makeSnapshot({
+    prs: [makePr({ reviewRequests: ['rev'], checks: [{ name: 'Test', state: 'failure', url: '' }] })],
+  }), makeConfig(), [], now);
+  assert.ok(failing.flags.some((flag) => flag.rule === 'in-review'));
+  assert.match(describeBoard(failing), /## Waiting on others\n\n/);
+});
