@@ -42,7 +42,7 @@ function refresh(): Promise<void> {
   refreshing ??= (async () => {
     try {
       const { config } = await loadConfig();
-      snapshot = DEMO ? demoSnapshot(new Date()) : await collect(config);
+      snapshot = DEMO ? demoSnapshot(new Date()) : await collect(config, snapshot);
       await saveSnapshot(snapshot);
     } finally {
       refreshing = null;

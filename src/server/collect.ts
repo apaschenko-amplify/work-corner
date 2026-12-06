@@ -19,9 +19,15 @@ async function collectTickets(config: Config, keys: string[]): Promise<Ticket[]>
   ];
 }
 
-// Each source fails on its own, so a Jira outage still leaves the GitHub half of the board.
+// Each source fails on its own, so a Jira outage still leaves the GitHub half of the board. A failed
+// source keeps its data from the previous snapshot. An empty list would read as "no PRs", which
+// makes tickets in review look stale.
 
-export async function collect(config: Config): Promise<Snapshot> {
+function kept(previous: Snapshot | null): string {
+  return previous ? ` Showing data from ${new Date(previous.fetchedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.` : '';
+}
+
+export async function collect(config: Config, previous: Snapshot | null = null): Promise<Snapshot> {
   const errors: SourceError[] = [];
   const snapshot: Snapshot = {
     fetchedAt: new Date().toISOString(),
@@ -42,7 +48,10 @@ export async function collect(config: Config): Promise<Snapshot> {
     snapshot.prs = prLists.flat();
     snapshot.reviewRequests = reviewRequests;
   } catch (error) {
-    errors.push({ source: 'github', message: message(error) });
+    errors.push({ source: 'github', message: message(error) + kept(previous) });
+    snapshot.login = previous?.login ?? snapshot.login;
+    snapshot.prs = previous?.prs ?? [];
+    snapshot.reviewRequests = previous?.reviewRequests ?? [];
   }
   if (config.github.repos.length === 0) {
     errors.push({ source: 'config', message: 'No GitHub repositories are configured. Add some in Settings.' });
@@ -56,13 +65,15 @@ export async function collect(config: Config): Promise<Snapshot> {
     const keys = [...new Set(snapshot.prs.flatMap((pr) => prKeys(pr)))];
     snapshot.myTickets = await collectTickets(config, keys);
   } catch (error) {
-    errors.push({ source: 'jira', message: message(error) });
+    errors.push({ source: 'jira', message: message(error) + kept(previous) });
+    snapshot.myTickets = previous?.myTickets ?? [];
   }
   if (config.team.epics.length > 0) {
     try {
       snapshot.teamTickets = await searchTickets(config, () => teamTicketsJql(config.team.epics));
     } catch (error) {
-      errors.push({ source: 'team', message: message(error) });
+      errors.push({ source: 'team', message: message(error) + kept(previous) });
+      snapshot.teamTickets = previous?.teamTickets ?? [];
     }
   }
   return snapshot;
