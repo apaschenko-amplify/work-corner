@@ -4,6 +4,10 @@ export interface Check {
   name: string;
   state: CheckState;
   url: string;
+
+  // False when merging into the PR's base branch doesn't wait on this check. Unknown counts as required.
+
+  required?: boolean;
 }
 
 export interface Activity {
@@ -106,7 +110,37 @@ function checkState(raw: RawCheck): CheckState {
   return 'pending';
 }
 
-export function normalizePullRequest(repo: string, raw: RawPullRequest): PullRequest {
+// `gh pr list` can't say which checks are required, so a GraphQL query asks per PR. Each PR is
+// aliased `pr<number>`.
+
+interface RawRequiredChecks {
+  data?: { repository?: Record<string, {
+    commits?: { nodes?: { commit?: { statusCheckRollup?: { contexts?: { nodes?: { name?: string; context?: string; isRequired?: boolean }[] } } | null } }[] };
+  } | null> | null };
+}
+
+export function requiredChecksQuery(repo: string, numbers: number[]): string {
+  const [owner, name] = repo.split('/');
+  const prs = numbers.map((number) => `pr${number}: pullRequest(number: ${number}) { commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes {
+    ... on CheckRun { name isRequired(pullRequestNumber: ${number}) }
+    ... on StatusContext { context isRequired(pullRequestNumber: ${number}) } } } } } } } }`);
+  return `{ repository(owner: ${JSON.stringify(owner)}, name: ${JSON.stringify(name)}) { ${prs.join('\n')} } }`;
+}
+
+// Maps each PR number to the names of its checks that don't block merging.
+
+export function parseOptionalChecks(raw: RawRequiredChecks): Map<number, Set<string>> {
+  const optional = new Map<number, Set<string>>();
+  for (const [alias, pr] of Object.entries(raw.data?.repository ?? {})) {
+    const contexts = pr?.commits?.nodes?.[0]?.commit?.statusCheckRollup?.contexts?.nodes ?? [];
+    optional.set(Number(alias.slice(2)), new Set(contexts
+      .filter((context) => context.isRequired === false)
+      .map((context) => context.name || context.context || 'check')));
+  }
+  return optional;
+}
+
+export function normalizePullRequest(repo: string, raw: RawPullRequest, optionalChecks = new Set<string>()): PullRequest {
   const reviews: Activity[] = (raw.reviews ?? []).map((review) => ({
     author: review.author?.login ?? 'ghost',
     at: review.submittedAt,
@@ -134,11 +168,10 @@ export function normalizePullRequest(repo: string, raw: RawPullRequest): PullReq
     headRefName: raw.headRefName,
     labels: (raw.labels ?? []).map((label) => label.name),
     body: raw.body ?? '',
-    checks: (raw.statusCheckRollup ?? []).map((check) => ({
-      name: check.name || check.context || 'check',
-      state: checkState(check),
-      url: check.detailsUrl || check.targetUrl || '',
-    })),
+    checks: (raw.statusCheckRollup ?? []).map((check) => {
+      const name = check.name || check.context || 'check';
+      return { name, state: checkState(check), url: check.detailsUrl || check.targetUrl || '', required: !optionalChecks.has(name) };
+    }),
     activity: [...reviews, ...comments].sort((a, b) => a.at.localeCompare(b.at)),
     reviewRequests: (raw.reviewRequests ?? []).map((request) => request.login ?? request.name ?? request.slug ?? '').filter(Boolean),
   };
@@ -157,4 +190,4 @@ export function normalizeReviewRequest(raw: RawSearchResult): ReviewRequest {
   };
 }
 
-export type { RawPullRequest, RawSearchResult };
+export type { RawPullRequest, RawRequiredChecks, RawSearchResult };

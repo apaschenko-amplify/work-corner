@@ -14,7 +14,7 @@ const board = buildBoard(makeSnapshot({
 test('the board description names tickets with their PRs and flags', () => {
   const text = describeBoard(board);
   assert.match(text, /- ABC-1 "Do the thing" \[In Progress, Medium\]: #1 "feat: ABC-1 do the thing" \(draft, 1 failing checks\)/);
-  assert.match(text, /## Needs me\n- #1: Failing: Test/);
+  assert.match(text, /## Needs me\n- #1 "feat: ABC-1 do the thing": Failing: Test/);
 });
 
 test('notes are added only when set', () => {
@@ -36,4 +36,14 @@ test('a PR that needs me is not also listed as waiting', () => {
   }), makeConfig(), [], now);
   assert.ok(failing.flags.some((flag) => flag.rule === 'in-review'));
   assert.match(describeBoard(failing), /## Waiting on others\n\n/);
+});
+
+test('failing checks that do not block merging are left out', () => {
+  const optional = buildBoard(makeSnapshot({
+    myTickets: [makeTicket()],
+    prs: [makePr({ checks: [{ name: 'WDIO', state: 'failure', url: '', required: false }] })],
+  }), makeConfig(), [], now);
+  const text = describeBoard(optional);
+  assert.doesNotMatch(text, /WDIO|failing/i);
+  assert.match(nextPrompt(optional, now, ''), /Don't mention any others/);
 });

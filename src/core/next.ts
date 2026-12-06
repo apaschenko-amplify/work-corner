@@ -1,10 +1,39 @@
 import type { Board } from './board.ts';
+import type { Check } from './github.ts';
+import type { Flag } from './rules.ts';
 import type { Todo } from './todos.ts';
+
+// Failing checks that don't block merging are common noise, so the prompt leaves them out.
+
+function blockingFailures(checks: Check[]): string[] {
+  return [...new Set(checks.filter((check) => check.required !== false).map((check) => check.name))];
+}
 
 // Packs the board into short lines, which costs fewer tokens than JSON and reads the same.
 
 export function describeBoard(board: Board, todos: Todo[] = []): string {
   const lines: string[] = [];
+  const prsByUrl = new Map(board.groups.flatMap((group) => group.items.flatMap((item) => item.prs)).map((pr) => [pr.url, pr]));
+  const flagLine = (flag: Flag): string | null => {
+    let text = flag.text;
+    const pr = prsByUrl.get(flag.url);
+    if (flag.rule === 'ci-failing' && pr) {
+      const failing = blockingFailures(pr.failedChecks);
+      if (failing.length === 0) {
+        return null;
+      }
+      text = `Failing: ${failing.join(', ')}`;
+    }
+    return `- ${flag.label} "${flag.title}": ${text}`;
+  };
+  const pushFlags = (tier: string): void => {
+    for (const flag of flags(tier)) {
+      const line = flagLine(flag);
+      if (line) {
+        lines.push(line);
+      }
+    }
+  };
   const needUrls = new Set(board.flags.filter((flag) => flag.tier === 'needs-you').map((flag) => flag.url));
   const flags = (tier: string) => board.flags.filter((flag) => flag.tier === tier && !(tier === 'waiting' && needUrls.has(flag.url)));
   const open = todos.filter((todo) => !todo.done);
@@ -17,13 +46,9 @@ export function describeBoard(board: Board, todos: Todo[] = []): string {
   }
 
   lines.push('## Needs me');
-  for (const flag of flags('needs-you')) {
-    lines.push(`- ${flag.label}: ${flag.text}`);
-  }
+  pushFlags('needs-you');
   lines.push('', '## Waiting on others');
-  for (const flag of flags('waiting')) {
-    lines.push(`- ${flag.label}: ${flag.text}`);
-  }
+  pushFlags('waiting');
   lines.push('', '## My work');
   for (const group of board.groups) {
     lines.push(`### ${group.epic ? `${group.epic.key} ${group.epic.summary}` : 'No epic'}`);
@@ -33,16 +58,15 @@ export function describeBoard(board: Board, todos: Todo[] = []): string {
         : 'No ticket';
       const prs = item.prs.map((pr) => {
         const state = pr.isDraft ? 'draft' : pr.reviewDecision.toLowerCase().replace('_', ' ') || 'open';
-        const ci = pr.failedChecks.length > 0 ? `, ${pr.failedChecks.length} failing checks` : '';
+        const failing = blockingFailures(pr.failedChecks).length;
+        const ci = failing > 0 ? `, ${failing} failing checks` : '';
         return `#${pr.number} "${pr.title}" (${state}${ci})`;
       });
       lines.push(`- ${ticket}${prs.length > 0 ? `: ${prs.join('; ')}` : ''}`);
     }
   }
   lines.push('', '## PR hygiene');
-  for (const flag of flags('hygiene')) {
-    lines.push(`- ${flag.label}: ${flag.text}`);
-  }
+  pushFlags('hygiene');
   if (board.team.length > 0) {
     lines.push('', "## Teammates' tickets on my epics");
     for (const group of board.team) {
@@ -73,7 +97,11 @@ drafts. Items marked [DNM] or "do not merge" are proofs of concept, so their fai
 less. Group small chores, such as hygiene fixes, into one item.
 
 Write a Markdown numbered list. Start each item with the PR number, ticket key or to-do, then say
-what to do and why in one or two plain sentences. No preamble and no closing summary.
+what to do and why in one or two plain sentences. The first time you mention a PR or ticket, give
+its title after the number, like #123 "Fix the login bug" or ABC-45 "Add CSV export". After that
+the number alone is enough. No preamble and no closing summary.
+
+Only failing checks that block merging are listed. Don't mention any others.
 ${notesSection}
 ${describeBoard(board, todos)}`;
 }
