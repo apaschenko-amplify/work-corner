@@ -410,15 +410,42 @@ function refIndex() {
   for (const flag of latest?.flags ?? []) {
     index.set(flag.label.replace(/^.*(?=#)/, ''), { url: flag.url, title: flag.title });
   }
+  for (const group of latest?.team ?? []) {
+    for (const ticket of group.tickets) {
+      index.set(ticket.key, { url: ticket.url, title: ticket.summary });
+    }
+  }
+  for (const group of latest?.groups ?? []) {
+    if (group.epic) {
+      index.set(group.epic.key, { url: group.epic.url, title: group.epic.summary });
+    }
+  }
   return index;
+}
+
+// A ticket the board doesn't hold still links to Jira, at the site the board's own tickets use. Only
+// projects the board knows count, so names like UTF-8 stay plain.
+
+function jiraFallback(index) {
+  let base = null;
+  const projects = new Set();
+  for (const [key, ref] of index) {
+    const match = ref.url.match(/^(https:\/\/[^/]+\/browse\/)([A-Z][A-Z0-9]+)-\d+$/);
+    if (match && key.startsWith(`${match[2]}-`)) {
+      base ??= match[1];
+      projects.add(match[2]);
+    }
+  }
+  return (key) => (base && projects.has(key.replace(/-\d+$/, '')) ? { url: `${base}${key}` } : null);
 }
 
 function linkRefs(text) {
   const index = refIndex();
+  const fallback = jiraFallback(index);
   const nodes = [];
   let last = 0;
   for (const match of text.matchAll(/#\d+|(?<![A-Za-z0-9])[A-Z][A-Z0-9]+-\d+/g)) {
-    const ref = index.get(match[0]);
+    const ref = index.get(match[0]) ?? (match[0].startsWith('#') ? null : fallback(match[0]));
     if (!ref) {
       continue;
     }
