@@ -7,7 +7,7 @@ import { nextPrompt } from '../core/next.ts';
 import { applyTodoAction, parseTodoAction, type Todo } from '../core/todos.ts';
 import type { Snapshot } from '../core/model.ts';
 import { askClaude } from '../sources/claude.ts';
-import { CACHE_DIR, loadNext, loadSnapshot, saveNext, saveSnapshot } from './cache.ts';
+import { addNext, CACHE_DIR, loadNextHistory, loadSnapshot, saveSnapshot } from './cache.ts';
 import { collect } from './collect.ts';
 import { CONFIG_PATH, loadConfig, saveConfig } from './config-store.ts';
 import { DEMO, demoSnapshot, seedDemo, withoutAvatars } from './demo.ts';
@@ -35,6 +35,7 @@ let snapshot: Snapshot | null = await loadSnapshot();
 let refreshing: Promise<void> | null = null;
 let timer: NodeJS.Timeout | undefined;
 let thinking: Promise<void> | null = null;
+const MAX_ASK_LENGTH = 1000;
 
 // Concurrent refreshes share one fetch.
 
@@ -96,7 +97,8 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
   for await (const chunk of req) {
     chunks.push(chunk as Buffer);
   }
-  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  const text = Buffer.concat(chunks).toString('utf8');
+  return text ? JSON.parse(text) : {};
 }
 
 // Changes run one at a time, so two quick clicks can't both read the file and lose one change.
@@ -130,25 +132,31 @@ const routes: Record<string, Handler> = {
     sendJson(res, 200, await currentBoard());
   },
   'GET /api/next': async (_req, res) => {
-    sendJson(res, 200, { next: await loadNext(), thinking: thinking !== null });
+    sendJson(res, 200, { history: await loadNextHistory(), thinking: thinking !== null });
   },
 
   // Asking Claude takes a while, so a second click waits for the first answer instead of paying
-  // for another.
+  // for another. The optional `ask` steers the answer, and `about` names the answer it may give
+  // feedback on.
 
-  'POST /api/next': async (_req, res) => {
+  'POST /api/next': async (req, res) => {
+    const body = await readBody(req) as { ask?: unknown; about?: unknown };
+    const ask = typeof body.ask === 'string' ? body.ask.trim().slice(0, MAX_ASK_LENGTH) : '';
     thinking ??= (async () => {
       try {
         const { config } = await loadConfig();
-        const prompt = nextPrompt(await currentBoard(), new Date(), config.claude.notes, await loadTodos());
+        const history = await loadNextHistory();
+        const previous = history.find((answer) => answer.at === body.about) ?? history.at(-1);
+        const prompt = nextPrompt(await currentBoard(), new Date(), config.claude.notes, await loadTodos(),
+          ask ? { ask, previous: previous?.text } : undefined);
         const text = await askClaude(config, prompt);
-        await saveNext({ at: new Date().toISOString(), text });
+        await addNext({ at: new Date().toISOString(), text, ...(ask ? { ask } : {}) });
       } finally {
         thinking = null;
       }
     })();
     await thinking;
-    sendJson(res, 200, { next: await loadNext(), thinking: false });
+    sendJson(res, 200, { history: await loadNextHistory(), thinking: false });
   },
   'GET /api/todos': async (_req, res) => {
     sendJson(res, 200, { todos: await loadTodos() });

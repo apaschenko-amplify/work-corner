@@ -676,6 +676,44 @@ legend {
   border-top: 3px solid var(--good);
 }
 
+.next-ask {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.next-ask input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.next-asked {
+  margin: 0 0 6px;
+  font-style: italic;
+}
+
+.next-error {
+  color: var(--bad);
+}
+
+.pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pager-step {
+  padding: 0 8px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
 .spacer {
   flex: 1;
 }

@@ -47,3 +47,10 @@ test('failing checks that do not block merging are left out', () => {
   assert.doesNotMatch(text, /WDIO|failing/i);
   assert.match(nextPrompt(optional, now, ''), /Don't mention any others/);
 });
+
+test('a request comes with the previous answer, and is left out when empty', () => {
+  const asked = nextPrompt(board, now, '', [], { ask: 'Shorter, please.', previous: '1. Do #1.' });
+  assert.match(asked, /<previous>\n1\. Do #1\.\n<\/previous>/);
+  assert.match(asked, /<request>\nShorter, please\.\n<\/request>/);
+  assert.doesNotMatch(nextPrompt(board, now, ''), /<request>|<previous>/);
+});

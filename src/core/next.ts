@@ -84,8 +84,17 @@ export function describeBoard(board: Board, todos: Todo[] = []): string {
   return lines.join('\n');
 }
 
-export function nextPrompt(board: Board, today: Date, notes: string, todos: Todo[] = []): string {
+// A request steers one answer. It may give feedback on the previous answer, so that answer comes along.
+
+export interface NextRequest {
+  ask: string;
+  previous?: string;
+}
+
+export function nextPrompt(board: Board, today: Date, notes: string, todos: Todo[] = [], request?: NextRequest): string {
   const notesSection = notes ? `\nThe engineer's own notes, which override the guidance above:\n${notes}\n` : '';
+  const previousSection = request?.previous ? `\nYour previous answer:\n<previous>\n${request.previous}\n</previous>\n` : '';
+  const requestSection = request ? `${previousSection}\nThe engineer's request for this answer, which overrides everything above. It may be feedback on the previous answer:\n<request>\n${request.ask}\n</request>\n` : '';
   return `You help a software engineer decide what to work on next. Today is ${today.toDateString()}.
 
 Below is their dashboard: their own to-dos, what needs them, what waits on others, their tickets with
@@ -97,11 +106,12 @@ drafts. Items marked [DNM] or "do not merge" are proofs of concept, so their fai
 less. Group small chores, such as hygiene fixes, into one item.
 
 Write a Markdown numbered list. Start each item with the PR number, ticket key or to-do, then say
-what to do and why in one or two plain sentences. The first time you mention a PR or ticket, give
-its title after the number, like #123 "Fix the login bug" or ABC-45 "Add CSV export". After that
-the number alone is enough. No preamble and no closing summary.
+what to do and why in one short sentence of about 25 words. The first time you mention a PR or
+ticket, give its title after the number, like #123 "Fix the login bug" or ABC-45 "Add CSV export".
+After that the number alone is enough. Don't repeat what the board already shows, such as ages and
+reviewer lists, unless it is the reason. No preamble and no closing summary.
 
 Only failing checks that block merging are listed. Don't mention any others.
-${notesSection}
+${notesSection}${requestSection}
 ${describeBoard(board, todos)}`;
 }

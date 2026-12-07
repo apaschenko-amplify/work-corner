@@ -690,39 +690,102 @@ function todoForm(doneCount) {
   doneCount > 0 && h('button', { type: 'button', class: 'todo-clear', onclick: () => changeTodo({ type: 'clear-done' }) }, `Clear ${doneCount} done`));
 }
 
-let nextState = { next: null, thinking: false };
+// Past answers page with the arrows, or with Left and Right when focus isn't in a text box. `shown`
+// is an index into the history, and null follows the latest answer. The request box is optional and
+// can give feedback on the answer being shown.
+
+let nextState = { history: [], thinking: false, shown: null, draft: '', error: null };
+
+function shownAnswer() {
+  const { history, shown } = nextState;
+  return history[shown ?? history.length - 1] ?? null;
+}
+
+function showAnswer(index) {
+  const last = nextState.history.length - 1;
+  if (index < 0 || index > last) {
+    return;
+  }
+  nextState = { ...nextState, shown: index === last ? null : index };
+  render(latest);
+}
+
+function answerPager() {
+  const { history, shown } = nextState;
+  if (history.length < 2) {
+    return false;
+  }
+  const index = shown ?? history.length - 1;
+  return h('span', { class: 'pager' },
+    h('button', { type: 'button', class: 'pager-step', 'aria-label': 'Older answer', disabled: index === 0, onclick: () => showAnswer(index - 1) }, '‹'),
+    h('span', { class: 'muted small' }, `${index + 1} of ${history.length}`),
+    h('button', { type: 'button', class: 'pager-step', 'aria-label': 'Newer answer', disabled: index === history.length - 1, onclick: () => showAnswer(index + 1) }, '›'));
+}
 
 function nextSection() {
-  const { next, thinking } = nextState;
-  const button = h('button', { type: 'button', disabled: thinking, onclick: askNext }, thinking ? 'Thinking…' : next ? 'Ask again' : 'Suggest what to do next');
+  const { thinking, draft, error } = nextState;
+  const next = shownAnswer();
+  const label = thinking ? 'Thinking…' : next ? 'Ask again' : 'Suggest what to do next';
+  const form = h('form', { class: 'next-ask', onsubmit: (event) => { event.preventDefault(); askNext(); } },
+    h('input', {
+      id: 'next-ask', type: 'text', maxlength: 1000, value: draft, disabled: thinking,
+      placeholder: next ? 'Optional: steer the answer, or say what to change' : 'Optional: anything to focus on',
+      'aria-label': 'Optional request for Claude',
+      oninput: (event) => { nextState.draft = event.target.value; },
+    }),
+    h('button', { type: 'submit', disabled: thinking }, label));
   return fold('next', 'panel next',
-    h('h2', {}, icon('bulb'), 'What next', next && h('span', { class: 'muted small' }, `written ${ago(next.at)}`), h('span', { class: 'spacer' }), button),
-    next ? h('div', { class: 'md' }, markdown(next.text)) : h('p', { class: 'muted' }, 'Ask Claude to read this board and suggest where to start.'));
+    h('h2', {}, icon('bulb'), 'What next', next && h('span', { class: 'muted small' }, `written ${ago(next.at)}`), h('span', { class: 'spacer' }), answerPager()),
+    [
+      next?.ask && h('p', { class: 'next-asked muted small' }, 'You asked: ', next.ask),
+      next ? h('div', { class: 'md' }, markdown(next.text)) : h('p', { class: 'muted' }, 'Ask Claude to read this board and suggest where to start.'),
+      error && h('p', { class: 'next-error' }, `Claude could not answer: ${error}`),
+      form,
+    ]);
 }
 
 async function askNext() {
-  nextState = { ...nextState, thinking: true };
+  const about = shownAnswer()?.at;
+  nextState = { ...nextState, thinking: true, error: null };
   render(latest);
   try {
-    const response = await fetch('/api/next', { method: 'POST' });
+    const response = await fetch('/api/next', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ask: nextState.draft, about }),
+    });
     const data = await response.json();
     if (!response.ok) {
       throw new Error(data.error ?? response.statusText);
     }
-    nextState = data;
+    nextState = { ...nextState, history: data.history, thinking: false, shown: null, draft: '' };
   } catch (error) {
-    nextState = { next: { at: new Date().toISOString(), text: `Claude could not answer: ${error.message}` }, thinking: false };
+    nextState = { ...nextState, thinking: false, error: error.message };
   }
   render(latest);
 }
 
 async function loadNext() {
   const response = await fetch('/api/next');
-  nextState = await response.json();
+  const data = await response.json();
+  nextState = { ...nextState, history: data.history, thinking: data.thinking };
   if (latest) {
     render(latest);
   }
 }
+
+document.addEventListener('keydown', (event) => {
+  const typing = event.target.closest?.('input, textarea, select, [contenteditable]');
+  if (typing || event.altKey || event.ctrlKey || event.metaKey || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) {
+    return;
+  }
+  const index = nextState.shown ?? nextState.history.length - 1;
+  const target = index + (event.key === 'ArrowLeft' ? -1 : 1);
+  if (nextState.history.length > 1 && target >= 0 && target < nextState.history.length) {
+    event.preventDefault();
+    showAnswer(target);
+  }
+});
 
 function teamSection(team) {
   if (team.length === 0) {
@@ -829,7 +892,7 @@ function render(data) {
     return;
   }
   const active = document.activeElement;
-  const focused = active?.id && /^todo-(input|edit|move-)/.test(active.id)
+  const focused = active?.id && /^(todo-(input|edit|move-)|next-ask$)/.test(active.id)
     ? { id: active.id, at: active.selectionStart ?? null }
     : null;
   rendering = true;

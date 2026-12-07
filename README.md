@@ -12,7 +12,7 @@ you ask, Claude.
 
 - **Your corner:** an illustrated room with one sticky note per thing that needs you. The window
   follows the time of day, and the monitor spins while data refreshes.
-- **What next:** on request, Claude reads the board and suggests your next three things.
+- **What next:** on request, Claude reads the board and suggests your next three things. You can add a request or feedback when asking, and page through past answers with the arrows or ← and →.
 - **Needs you:** your own to-dos, review requests, requested changes, unanswered feedback, failing
   checks, tickets that disagree with their PRs, and stale work that warms from amber to red as it
   ages. Hide any reason with a click. To-dos are saved in `~/.config/work-corner/todos.json`.

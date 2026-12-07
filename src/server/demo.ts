@@ -164,6 +164,6 @@ function demoTodos(now: Date): Todo[] {
 export async function seedDemo(configPath: string, cacheDir: string): Promise<void> {
   await mkdir(cacheDir, { recursive: true });
   await writeFile(configPath, `${JSON.stringify(DEMO_CONFIG, null, 2)}\n`);
-  await writeFile(join(cacheDir, 'next.json'), JSON.stringify({ at: new Date().toISOString(), text: NEXT_TEXT }));
+  await writeFile(join(cacheDir, 'next.json'), JSON.stringify([{ at: new Date().toISOString(), text: NEXT_TEXT }]));
   await writeFile(join(dirname(configPath), 'todos.json'), JSON.stringify(demoTodos(new Date())));
 }

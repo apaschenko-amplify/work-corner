@@ -28,19 +28,33 @@ export async function saveSnapshot(snapshot: Snapshot): Promise<void> {
 export interface NextSuggestion {
   at: string;
   text: string;
+
+  // What the engineer typed when asking, if anything.
+
+  ask?: string;
 }
 
-const NEXT_PATH = join(CACHE_DIR, 'next.json');
+// Past answers, oldest first. Only the latest few are kept.
 
-export async function loadNext(): Promise<NextSuggestion | null> {
+const NEXT_PATH = join(CACHE_DIR, 'next.json');
+const MAX_ANSWERS = 50;
+
+export async function loadNextHistory(): Promise<NextSuggestion[]> {
   try {
-    return JSON.parse(await readFile(NEXT_PATH, 'utf8')) as NextSuggestion;
+    const raw = JSON.parse(await readFile(NEXT_PATH, 'utf8')) as NextSuggestion | NextSuggestion[];
+
+    // An older version kept only one answer, as a bare object.
+
+    return Array.isArray(raw) ? raw : [raw];
   } catch {
-    return null;
+    return [];
   }
 }
 
-export async function saveNext(next: NextSuggestion): Promise<void> {
+export async function addNext(next: NextSuggestion): Promise<NextSuggestion[]> {
+  const history = [...await loadNextHistory(), next].slice(-MAX_ANSWERS);
   await mkdir(CACHE_DIR, { recursive: true });
-  await writeFile(NEXT_PATH, JSON.stringify(next));
+  await writeFile(`${NEXT_PATH}.tmp`, JSON.stringify(history));
+  await rename(`${NEXT_PATH}.tmp`, NEXT_PATH);
+  return history;
 }
