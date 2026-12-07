@@ -72,11 +72,31 @@ function initial(name) {
   return h('span', { class: 'avatar initial', title: name }, (name.match(/[A-Za-z0-9]/)?.[0] ?? '?').toUpperCase());
 }
 
+// The board rebuilds on every poll, and GitHub serves avatars through an uncached redirect. A new
+// <img>, or even a copy of a loaded one, paints blank for a moment, so render hands the loaded
+// pictures from the old board to the new one.
+
+let avatarPool = new Map();
+
+function poolAvatars() {
+  avatarPool = new Map();
+  for (const img of board.querySelectorAll('img.avatar')) {
+    if (img.complete && img.naturalWidth > 0) {
+      avatarPool.set(img.getAttribute('src'), [...(avatarPool.get(img.getAttribute('src')) ?? []), img]);
+    }
+  }
+}
+
 function avatar(person) {
   if (!person.avatarUrl?.startsWith('https://')) {
     return initial(person.name);
   }
-  const img = h('img', { class: 'avatar', src: person.avatarUrl, alt: '', title: person.name, loading: 'lazy', referrerpolicy: 'no-referrer' });
+  const reused = avatarPool.get(person.avatarUrl)?.pop();
+  if (reused) {
+    reused.title = person.name;
+    return reused;
+  }
+  const img = h('img', { class: 'avatar', src: person.avatarUrl, alt: '', title: person.name, referrerpolicy: 'no-referrer' });
   img.addEventListener('error', () => img.replaceWith(initial(person.name)), { once: true });
   return img;
 }
@@ -813,6 +833,7 @@ function render(data) {
     ? { id: active.id, at: active.selectionStart ?? null }
     : null;
   rendering = true;
+  poolAvatars();
 
   // replaceChildren neither flattens arrays nor skips false, so the list is cleaned first.
 
