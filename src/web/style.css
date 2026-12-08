@@ -1013,3 +1013,13 @@ code {
     display: none;
   }
 }
+
+.pill.effort {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.pill.effort-L,
+.pill.effort-XL {
+  color: var(--warn);
+}
